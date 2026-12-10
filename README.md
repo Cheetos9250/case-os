@@ -26,3 +26,5 @@ node tests/browser.cjs --shots out  # พร้อมภาพหน้าจอ
 ```
 ไฟล์: `index.html`, `assets/logic.js` (ตรรกะล้วน), `assets/data.js` (เนื้อหาอ้างอิง), `assets/app.js`, `assets/app.css`, `sw.js` (ออฟไลน์)
 ข้อมูลใน `data.js` มาจากไฟล์ case-workflow / winning-case-patterns / บทเรียน KHC เท่านั้น — ไม่มีข้อเท็จจริงเกี่ยวกับ CMCC นอกจากที่ไฟล์ระบุ
+
+ไอคอน: Fluent Emoji 3D (Microsoft, MIT License) https://github.com/microsoft/fluentui-emoji
