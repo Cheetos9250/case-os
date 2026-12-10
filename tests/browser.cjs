@@ -64,6 +64,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await p.goto(base + '#/pre'); ok(await p.locator('.chk').count() >= 14, 'pre-submit list (incl. concept term)');
   ok(/Shareholder Value/.test(await p.locator('main').innerText()), 'concept requirement appears in pre-submit');
   await p.goto(base + '#/lib'); await p.fill('#libQ', 'synergy'); ok(await p.locator('.lib').count() >= 2, 'library search');
+  await p.fill('#libQ', 'zzzz'); ok((await p.textContent('#main')).includes('ไม่พบ'), 'library search with no result says so');
 
   // reload keeps data
   await p.goto(base + '#/reqs'); await p.reload();

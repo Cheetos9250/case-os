@@ -304,13 +304,13 @@
     return '<div class="row"><input id="libQ" type="search" placeholder="ค้นหา เช่น synergy, WACC, KPI" value="' + esc(ui.libQ) + '"></div>' +
       '<div class="chips"><button class="chip' + (!ui.libTag ? ' on' : '') + '" data-act="libt" data-v="">ทั้งหมด</button>' + tags.map(function (t) { return '<button class="chip' + (ui.libTag === t ? ' on' : '') + '" data-act="libt" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
       '<p class="mut">เนื้อหามาจากไฟล์ของคุณเอง 3 ไฟล์ (case-workflow, winning-case-patterns, บทเรียน KHC) — ข้อมูลที่ไม่ใช่ประกาศของ CMCC ระบุไว้ใต้หัวข้อ</p>' +
-      list.map(function (c) {
+      (list.map(function (c) {
         var open = ui.open['l' + c.id] || !!q;
         var body = c.list ? '<ul>' + c.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' :
           '<div class="tw"><table><thead><tr>' + c.rows[0].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + c.rows.slice(1).map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
         return '<section class="card lib"><button class="ph-h" data-act="tog" data-v="l' + c.id + '" aria-expanded="' + open + '"><span class="tagp">' + esc(c.tag) + '</span><span class="ph-t"><b>' + esc(c.title) + '</b></span><span class="ph-c">' + (open ? '–' : '+') + '</span></button>' +
           (open ? '<div class="ph-b">' + body + '<p class="mut sm">ที่มา: ' + esc(c.src) + '</p></div>' : '') + '</section>';
-      }).join('') || '<p class="empty">ไม่พบ</p>';
+      }).join('') || '<p class="empty">ไม่พบ</p>');
   }
 
   /* ----- backup ----- */
