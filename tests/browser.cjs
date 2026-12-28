@@ -88,13 +88,14 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(await p.evaluate(() => localStorage.getItem('caseos.v1.corrupt') === '{broken'), 'corrupt data copied aside');
   ok(/อ่านไม่ได้/.test(await p.locator('#banner').innerText()), 'corrupt banner shown');
 
-  // layouts: no horizontal overflow, per view, 3 viewports x 2 schemes
+  // layouts: no horizontal overflow, per view, 4 viewports x 2 schemes
   await p.evaluate(() => localStorage.removeItem('caseos.v1'));
-  for (const [w, h] of [[1180, 820], [820, 1180], [390, 844]]) for (const cs of ['light', 'dark']) {
+  for (const [w, h] of [[1440, 900], [1180, 820], [820, 1180], [390, 844]]) for (const cs of ['light', 'dark']) {
     const c2 = await b.newContext({ viewport: { width: w, height: h }, colorScheme: cs }); const q = await c2.newPage();
     q.on('pageerror', e => errs.push(String(e)));
     await q.goto(base);
     await q.evaluate(() => { const L = window.CaseLogic; const s = L.defaultState();
+      s.preCustom = [{ id: 'x1', t: 'Sample'.repeat(25) }];
       s.reqs = [{ id: 'a', text: 'ต้องตอบ Key question ข้อ 1 ให้ครบถ้วนและใช้คำของโจทย์ตรงๆ', src: '§1.7', type: 'q', slides: '', owner: '', status: 'draft' }];
       s.nums = [{ id: 'n', label: 'EV', value: '2.2', unit: 'ล้านบาท', src: 'Output!B7', changed: Date.now(), uses: [{ slide: '19', shown: '2.0', note: '' }] }];
       s.qa = [{ id: 'q', q: 'ทำไม premium เท่านี้', a: '', ev: '', backup: '', owner: '', tag: 'deal', status: 'none' }]; localStorage.setItem('caseos.v1', JSON.stringify(s)); });
@@ -105,6 +106,11 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
       const ov = await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(ov <= 0, `no horizontal overflow ${v} ${w}x${h} ${cs} (${ov})`);
       if (shots && (v === 'home' || v === 'reqs' || v === 'nums' || v === 'phases')) await q.screenshot({ path: path.join(shots, `${v}-${w}-${cs}.png`) });
+    }
+    if (w >= 900) {
+      await q.setViewportSize({ width: w, height: 420 });
+      await q.locator('#themeBtn').scrollIntoViewIfNeeded();
+      ok(await q.locator('#themeBtn').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'theme reachable on short screens');
     }
     await c2.close();
   }

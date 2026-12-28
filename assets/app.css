@@ -1,7 +1,7 @@
 /* case os — Bento pastel white, same as Study OS: white ground, soft tiles, 22px corners, hairlines, one pink accent. */
 :root{
  --ui:-apple-system,BlinkMacSystemFont,'Segoe UI','Sukhumvit Set','Noto Sans Thai',system-ui,sans-serif;
- --bg:#ffffff;--paper:#ffffff;--panel:#f5f7fb;--panel-2:#eaeef6;--text:#1c1f2b;--ink:#1c1f2b;--muted:#6b7084;--line:#e3e8f1;--soft:#d5dbe7;
+ --bg:#ffffff;--paper:#ffffff;--panel:#f5f7fb;--panel-2:#eaeef6;--text:#1c1f2b;--ink:#1c1f2b;--muted:#5d6275;--line:#e3e8f1;--soft:#d5dbe7;
  --acc:#d6246e;--acc-ink:#ffffff;--acc-soft:#fde4f0;--hero-g:linear-gradient(140deg,#e0efff,#fde4f0);
  --bad:#a3123a;--bad-t:#ffe4ea;--warn:#7a5200;--warn-t:#fff3d1;--ok:#17663a;--ok-t:#def5e6;
  --r:22px;--r-s:12px;color-scheme:light;
@@ -15,7 +15,8 @@
  --acc:#f9a8d4;--acc-ink:#2a0f1e;--acc-soft:#3a1d2e;--hero-g:linear-gradient(140deg,#1b2a40,#3a1d2e);
  --bad:#ffb3c0;--bad-t:#3a1620;--warn:#ffe28a;--warn-t:#33290d;--ok:#9fe0b8;--ok-t:#10301f;color-scheme:dark}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-padding:76px 0 calc(72px + env(safe-area-inset-bottom))}
+main{overflow-wrap:anywhere}.tw{overflow-wrap:normal}
 body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.6 var(--ui);-webkit-tap-highlight-color:transparent}
 a{color:var(--text);text-underline-offset:3px}
 h1,h2{font-weight:800;line-height:1.3;margin:0}
@@ -41,7 +42,7 @@ ul{margin:6px 0;padding-left:20px}li{margin:4px 0}
 #nav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #nav a.on{color:var(--text);background:var(--acc-soft)}
 @media(min-width:900px){
- #nav{top:0;bottom:auto;right:auto;border-top:0;border-right:1px solid var(--line);width:190px;height:100vh;flex-direction:column;justify-content:flex-start;gap:4px;padding:18px 12px}
+ #nav{top:0;right:auto;overflow-y:auto;border-top:0;border-right:1px solid var(--line);width:190px;flex-direction:column;justify-content:flex-start;gap:4px;padding:18px 12px}
  #nav .brand{display:block;color:var(--text);font-weight:800;font-size:24px;padding:0 10px 14px}
  #nav a{flex:none;flex-direction:row;gap:10px;font-size:15px;padding:10px;justify-content:flex-start}
  #nav .navfoot{display:flex;flex-direction:column;gap:4px;margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
@@ -100,6 +101,7 @@ input[type=file]{font:500 15px var(--ui);max-width:100%}
 .cd{font-weight:800;font-size:15px}
 /* phases / library accordions */
 .ph{padding:0;overflow:hidden}
+.ph-h:focus-visible{outline-offset:-4px;border-radius:var(--r)}
 .ph-h{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:var(--text);text-align:left;font:500 16px var(--ui);padding:12px 14px;cursor:pointer;min-height:56px}
 .ph-n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc-soft);color:var(--text);display:grid;place-items:center;font-weight:800}
 .ph-t{flex:1;display:flex;flex-direction:column;min-width:0}.ph-t small{color:var(--muted);font-size:13px;font-weight:500}
@@ -110,11 +112,13 @@ input[type=file]{font:500 15px var(--ui);max-width:100%}
 .bar.big{height:14px;border-radius:999px;overflow:hidden}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px dashed var(--soft);cursor:pointer}
 .chk:first-child{border-top:0}
+.chk .x{flex:none;min-height:44px;margin-left:auto}
 .chk .box{flex:none;width:24px;height:24px;border:2px solid var(--soft);border-radius:6px;display:grid;place-items:center;font-weight:800;margin-top:2px}
 .chk .box.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .chk.auto{cursor:default}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border:1.5px solid var(--soft);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--panel-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:999px;font-weight:700;z-index:30;max-width:90vw;text-align:center}
+.toast{pointer-events:none;width:max-content}
 @media(min-width:900px){.toast{bottom:24px}}
 @media(prefers-reduced-motion:no-preference){.card,.chip,.btn{transition:background .12s}}
