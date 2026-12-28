@@ -3,8 +3,13 @@
   'use strict';
   var L = window.CaseLogic, D = window.CaseData;
   var KEY = 'caseos.v1', THEME = 'caseos.theme';
-  var S, storageOk = true, storageErr = '';
-  var ui = { reqFilter: 'all', reqType: '', reqQ: '', numView: 'num', qaFilter: '', qaTag: '', libQ: '', libTag: '', open: {}, drill: null, sum: { parts: '', total: '' }, imp: null };
+  var S, storageOk = true, storageErr = '', locked = false;
+  var ui = { reqFilter: 'all', reqType: '', reqQ: '', numView: 'num', qaFilter: '', qaTag: '', libQ: '', libTag: '', open: {}, drill: null, sum: { parts: '', total: '' }, imp: null, shut: {}, draft: {} };
+  /* half-typed "add" boxes survive re-render, tab change and reload (this browser tab only) */
+  var DRAFT = 'caseos.draft', DRAFT_IDS = ['reqPaste', 'reqPasteType', 'nLabel', 'nVal', 'nUnit', 'nSrc', 'qaNew', 'qaNewTag', 'preNew'];
+  try { ui.draft = JSON.parse(sessionStorage.getItem(DRAFT)) || {}; } catch (e) {}
+  function keepDraft() { try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.draft)); } catch (e) {} }
+  function dropDraft(ids) { ids.forEach(function (i) { delete ui.draft[i]; var n = document.getElementById(i); if (n) n.value = ''; }); keepDraft(); }
   var $ = function (s, r) { return (r || document).querySelector(s); };
 
   /* ---------- storage ---------- */
@@ -15,16 +20,25 @@
       try { return L.migrate(JSON.parse(raw)); }
       catch (e) {
         /* never overwrite unreadable data: keep a copy and tell the user */
-        try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) {}
-        storageErr = 'ข้อมูลที่เก็บไว้อ่านไม่ได้ ระบบสำเนาไว้ที่ caseos.v1.corrupt แล้วเริ่มใหม่ — ถ้ามีไฟล์สำรอง ให้นำเข้าที่หน้า "สำรอง"';
+        try {
+          localStorage.setItem(KEY + '.corrupt', raw);
+          storageErr = 'ข้อมูลที่เก็บไว้อ่านไม่ได้ ระบบสำเนาไว้ที่ caseos.v1.corrupt แล้วเริ่มใหม่ — ถ้ามีไฟล์สำรอง ให้นำเข้าที่หน้า "สำรอง"';
+        } catch (e2) {
+          locked = true; storageOk = false;
+          storageErr = 'ข้อมูลเดิมอ่านไม่ได้และสำเนาไม่สำเร็จ จึงจะไม่บันทึกทับ — ถ้ามีไฟล์สำรอง ให้นำเข้าที่หน้า "สำรอง"';
+        }
       }
     }
     return L.defaultState();
   }
   function save() {
     S.meta.updated = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; }
-    catch (e) { storageOk = false; storageErr = 'บันทึกไม่ได้ (พื้นที่เต็ม หรือเบราว์เซอร์บล็อก) — กด "ดาวน์โหลดสำรอง" ทันที'; renderBanner(); }
+    if (locked) return;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); if (!storageOk) { storageOk = true; storageErr = ''; renderBanner(); } }
+    catch (e) {
+      storageOk = false; storageErr = 'บันทึกไม่ได้ (พื้นที่เต็ม หรือเบราว์เซอร์บล็อก) — กด "ดาวน์โหลดสำรอง" ทันที'; renderBanner();
+      setTimeout(function () { toast(storageErr); }, 0); /* the banner can be scrolled away; this wins over the caller's success toast */
+    }
   }
   S = load();
 
@@ -109,7 +123,7 @@
     return '' + hero +
       '<div class="grid4">' +
       stat('โจทย์', rs.total ? (rs.done + '/' + rs.total) : '–', rs.open ? rs.open + ' ยังไม่ตอบ' : (rs.total ? 'ตอบครบ' : 'ยังไม่ได้ใส่'), '#/reqs', rs.open ? 'warn' : '') +
-      stat('ตัวเลข', S.nums.length || '–', ns.bad ? ns.bad + ' ไม่ตรง' : (ns.uses ? 'ตรงกัน' : 'ยังไม่ได้ใส่'), '#/nums', ns.bad ? 'bad' : '') +
+      stat('ตัวเลข', S.nums.length || '–', ns.bad ? ns.bad + ' ไม่ตรง' : ns.warn ? ns.warn + ' ควรตรวจ' : (ns.uses ? 'ตรงกัน' : 'ยังไม่ได้ใส่'), '#/nums', ns.bad ? 'bad' : ns.warn ? 'warn' : '') +
       stat('Q&A พร้อม', S.qa.length ? qaReady + '/' + S.qa.length : '–', 'มี backup slide ' + qaBackup + ' ข้อ (เป้า 10)', '#/qa', '') +
       stat('ก่อนส่ง', preDone + '/' + pre.length, Math.round(preDone / pre.length * 100) + '%', '#/pre', '') +
       '</div>' +
@@ -172,12 +186,12 @@
   }
 
   /* ----- phases ----- */
+  function cdText(date) { var n = L.daysUntil(date); return n === null ? '' : n > 0 ? 'อีก ' + n + ' วัน' : n === 0 ? 'วันนี้' : 'ผ่านมา ' + (-n) + ' วัน'; }
   function vPhases() {
     var d = S.dates;
     var sched = L.phaseSchedule(d.release, d.submit), cur = L.currentPhase(sched);
     var dates = D.DATE_LABELS.map(function (x) {
-      var n = L.daysUntil(d[x[0]]);
-      var cd = n === null ? '' : n > 0 ? 'อีก ' + n + ' วัน' : n === 0 ? 'วันนี้' : 'ผ่านมา ' + (-n) + ' วัน';
+      var cd = cdText(d[x[0]]);
       return '<div class="drow"><label class="f"><span>' + esc(x[1]) + '</span><input type="date" data-date="' + x[0] + '" data-fk="date|' + x[0] + '" value="' + esc(d[x[0]]) + '"></label><div class="cd">' + cd + '</div><div class="mut sm">' + esc(x[2]) + '</div></div>';
     }).join('');
     var ph = D.PHASES.map(function (p) {
@@ -305,10 +319,10 @@
       '<div class="chips"><button class="chip' + (!ui.libTag ? ' on' : '') + '" data-act="libt" data-v="">ทั้งหมด</button>' + tags.map(function (t) { return '<button class="chip' + (ui.libTag === t ? ' on' : '') + '" data-act="libt" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
       '<p class="mut">เนื้อหามาจากไฟล์ของคุณเอง 3 ไฟล์ (case-workflow, winning-case-patterns, บทเรียน KHC) — ข้อมูลที่ไม่ใช่ประกาศของ CMCC ระบุไว้ใต้หัวข้อ</p>' +
       (list.map(function (c) {
-        var open = ui.open['l' + c.id] || !!q;
+        var open = q ? !ui.shut[c.id] : !!ui.open['l' + c.id];
         var body = c.list ? '<ul>' + c.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' :
           '<div class="tw"><table><thead><tr>' + c.rows[0].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + c.rows.slice(1).map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
-        return '<section class="card lib"><button class="ph-h" data-act="tog" data-v="l' + c.id + '" aria-expanded="' + open + '"><span class="tagp">' + esc(c.tag) + '</span><span class="ph-t"><b>' + esc(c.title) + '</b></span><span class="ph-c">' + (open ? '–' : '+') + '</span></button>' +
+        return '<section class="card lib"><button class="ph-h" data-act="tog" data-v="l' + c.id + '" data-id="' + c.id + '" aria-expanded="' + open + '"><span class="tagp">' + esc(c.tag) + '</span><span class="ph-t"><b>' + esc(c.title) + '</b></span><span class="ph-c">' + (open ? '–' : '+') + '</span></button>' +
           (open ? '<div class="ph-b">' + body + '<p class="mut sm">ที่มา: ' + esc(c.src) + '</p></div>' : '') + '</section>';
       }).join('') || '<p class="empty">ไม่พบ</p>');
   }
@@ -333,14 +347,25 @@
     view = RENDER[h] ? h : 'home';
     render(true);
   }
+  /* selector that finds the same control again after innerHTML replaces it */
+  function focusKey(a) {
+    if (!a || !$('#main').contains(a)) return '';
+    if (a.id) return '#' + a.id;
+    return ['data-fk', 'data-gate', 'data-pre', 'data-act', 'data-ent', 'data-id', 'data-v', 'data-i'].reduce(function (s, k) {
+      var v = a.getAttribute(k); return v === null ? s : s + '[' + k + '="' + v.replace(/["\\]/g, '\\$&') + '"]';
+    }, '');
+  }
   function render(scrollTop) {
-    var y = window.scrollY;
+    var y = window.scrollY, a = document.activeElement, key = scrollTop ? '' : focusKey(a), from = key && a.selectionStart, to = key && a.selectionEnd;
     $('#main').innerHTML = RENDER[view]();
+    Object.keys(ui.draft).forEach(function (i) { var n = document.getElementById(i); if (n) n.value = ui.draft[i]; });
     $('#title').textContent = TITLES[view];
     document.title = (view === 'home' ? '' : TITLES[view] + ' · ') + 'case os';
     document.querySelectorAll('[data-nav]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === view); a.setAttribute('aria-current', a.getAttribute('data-nav') === view ? 'page' : 'false'); });
     renderBanner();
     window.scrollTo(0, scrollTop ? 0 : y);
+    var n = key && $('#main').querySelector(key);
+    if (n) { n.focus({ preventScroll: true }); if (typeof from === 'number') { try { n.setSelectionRange(from, to); } catch (e) {} } }
     if (view === 'backup') persistInfo();
   }
   function renderBanner() {
@@ -360,12 +385,13 @@
 
   /* ---------- events ---------- */
   var main = $('#main');
+  /* "change" fires on mousedown elsewhere: wait for the release, or the re-render swallows that click */
+  var pressed = false;
+  document.addEventListener('pointerdown', function () { pressed = true; }, true);
+  ['pointerup', 'pointercancel', 'dragend'].forEach(function (t) { document.addEventListener(t, function () { pressed = false; }, true); });
+  window.addEventListener('blur', function () { pressed = false; });
   function rerenderKeepFocus() {
-    setTimeout(function () {
-      var a = document.activeElement, key = a && a.getAttribute && a.getAttribute('data-fk');
-      render(false);
-      if (key) { var n = document.querySelector('[data-fk="' + key.replace(/"/g, '\\"') + '"]'); if (n) { try { n.focus(); } catch (e) {} } }
-    }, 0);
+    setTimeout(function () { if (pressed) rerenderKeepFocus(); else render(false); }, 30);
   }
   var DERIVED = { reqs: ['slides', 'status', 'type'], criteria: ['weight', 'pages', 'slides'], nums: ['value'] };
 
@@ -381,7 +407,16 @@
     }
     if (t.hasAttribute('data-team')) { S.team[+t.getAttribute('data-team')].name = t.value.trim(); save(); return; }
     if (t.hasAttribute('data-proj')) { S[t.getAttribute('data-proj')] = t.value; save(); return; }
-    if (t.hasAttribute('data-date')) { S.dates[t.getAttribute('data-date')] = t.value; save(); rerenderKeepFocus(); return; }
+    if (t.hasAttribute('data-date')) {
+      if (t.value && t.value < '1000') return; /* year still being typed (0002, 0020, 0202) */
+      S.dates[t.getAttribute('data-date')] = t.value; save();
+      /* replacing a date input while it has focus sends the next keystroke to the wrong part, so re-render once focus has left.
+         Chrome moves between parts through a moment with no focus (and a "blur"), hence the timeout before looking. */
+      t.closest('.drow').querySelector('.cd').textContent = cdText(t.value);
+      var left = function () { setTimeout(function () { if (document.activeElement !== t && t.isConnected) rerenderKeepFocus(); }, 0); };
+      t.onblur = left; left();
+      return;
+    }
     if (t.hasAttribute('data-gate')) { var g = t.getAttribute('data-gate'); if (t.checked) S.gates[g] = 1; else delete S.gates[g]; save(); rerenderKeepFocus(); return; }
     if (t.hasAttribute('data-pre')) { var p = t.getAttribute('data-pre'); if (t.checked) S.pre[p] = 1; else delete S.pre[p]; save(); rerenderKeepFocus(); return; }
     if (t.hasAttribute('data-nu')) {
@@ -396,9 +431,30 @@
   });
   main.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'reqQ') { ui.reqQ = t.value; var pos = t.selectionStart; render(false); var n = $('#reqQ'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } }
-    if (t.id === 'libQ') { ui.libQ = t.value; var p2 = t.selectionStart; render(false); var n2 = $('#libQ'); if (n2) { n2.focus(); try { n2.setSelectionRange(p2, p2); } catch (er) {} } }
+    if (DRAFT_IDS.indexOf(t.id) >= 0) { ui.draft[t.id] = t.value; keepDraft(); }
+    if (t.id === 'reqQ') { ui.reqQ = t.value; render(false); }
+    if (t.id === 'libQ') { ui.libQ = t.value; ui.shut = {}; render(false); }
   });
+  var ENTER = { nLabel: 'numadd', nVal: 'numadd', nUnit: 'numadd', nSrc: 'numadd', qaNew: 'qaadd', preNew: 'preadd' };
+  main.addEventListener('keydown', function (e) {
+    var act = e.key === 'Enter' && !e.isComposing && ENTER[e.target.id];
+    if (act) { e.preventDefault(); $('[data-act="' + act + '"]', main).click(); }
+  });
+  /* reload, close or app switch never fires "change" for the field being typed in */
+  var typing = null; /* only a really edited field: a plain focus must not mark the data as changed */
+  main.addEventListener('input', function (e) { if (e.target.matches('[data-ent],[data-team],[data-proj],[data-nu]')) typing = e.target; });
+  main.addEventListener('change', function () { typing = null; });
+  function flush() {
+    if (typing && typing.isConnected) typing.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  var day = new Date().toDateString();
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flush();
+    else if (day !== new Date().toDateString()) { day = new Date().toDateString(); render(false); } /* countdown left open overnight */
+  });
+  /* a second tab saved: take its data, or our next save wipes it; flush puts the field being typed in here on top of it */
+  window.addEventListener('storage', function (e) { if (e.key === KEY && e.newValue) { S = load(); flush(); render(false); } });
 
   function download(name, text, type) {
     var blob = new Blob([text], { type: type || 'application/json' }), a = document.createElement('a');
@@ -427,32 +483,34 @@
         var lines = L.splitRequirements($('#reqPaste').value), ty = $('#reqPasteType').value;
         if (!lines.length) { toast('วางข้อความก่อน'); break; }
         lines.forEach(function (t) { S.reqs.push({ id: L.uid(), text: t, src: '', type: ty, slides: '', owner: '', status: 'draft' }); });
-        save(); ui.reqFilter = 'all'; render(false); toast('เพิ่ม ' + lines.length + ' ข้อ'); break; }
+        save(); ui.reqFilter = 'all'; ui.reqType = ui.reqQ = ''; dropDraft(['reqPaste']); render(false); toast('เพิ่ม ' + lines.length + ' ข้อ'); break; }
       case 'critadd': S.criteria.push({ id: L.uid(), name: '', weight: '', slides: '', pages: '' }); save(); render(false); break;
       case 'del': {
         var arr = S[b.getAttribute('data-ent')], i = arr.findIndex(function (x) { return x.id === id; });
         if (i >= 0 && confirm('ลบรายการนี้?')) { arr.splice(i, 1); save(); render(false); } break; }
-      case 'tog': ui.open[v] = !ui.open[v]; render(false); break;
+      case 'tog':
+        if (view === 'lib' && ui.libQ) ui.shut[id] = !ui.shut[id]; else ui.open[v] = !ui.open[v];
+        render(false); break;
       case 'numv': ui.numView = v; render(false); break;
       case 'numadd': {
         var lab = $('#nLabel').value.trim(), val = $('#nVal').value.trim();
         if (!lab || !val) { toast('ใส่ชื่อและค่าก่อน'); break; }
         if (!L.parseNum(val)) { toast('ค่าต้องมีตัวเลข เช่น 26.4'); break; }
-        S.nums.push({ id: L.uid(), label: lab, value: val, unit: $('#nUnit').value.trim(), src: $('#nSrc').value.trim(), changed: Date.now(), uses: [] }); save(); render(false); break; }
+        S.nums.push({ id: L.uid(), label: lab, value: val, unit: $('#nUnit').value.trim(), src: $('#nSrc').value.trim(), changed: Date.now(), uses: [] }); save(); dropDraft(['nLabel', 'nVal', 'nUnit', 'nSrc']); render(false); toast('เพิ่มแล้ว'); break; }
       case 'nuadd': { var n = find(S.nums, id); if (n) { n.uses.push({ slide: '', shown: '', note: '' }); save(); render(false); } break; }
       case 'nudel': { var n3 = find(S.nums, id); if (n3 && confirm('ลบรายการนี้?')) { n3.uses.splice(+b.getAttribute('data-i'), 1); save(); render(false); } break; }
       case 'qaadd': {
         var q = $('#qaNew').value.trim(); if (!q) { toast('พิมพ์คำถามก่อน'); break; }
-        S.qa.push(newQA(q, $('#qaNewTag').value)); save(); render(false); break; }
+        S.qa.push(newQA(q, $('#qaNewTag').value)); save(); ui.qaFilter = ui.qaTag = ''; dropDraft(['qaNew']); render(false); toast('เพิ่มคำถามแล้ว'); break; }
       case 'qaseed': D.QA_SEED.forEach(function (s) { S.qa.push(newQA(s[0], s[1])); }); save(); render(false); toast('เพิ่มคำถามตัวอย่างแล้ว (จาก case-workflow ข้อ 11.1)'); break;
       case 'drill': {
         if (!S.qa.length) break;
         var pool = S.qa.filter(function (x) { return !ui.drill || x.id !== ui.drill.id; }); if (!pool.length) pool = S.qa;
-        ui.drill = { id: pool[Math.floor(Math.random() * pool.length)].id, show: false }; render(false); break; }
+        ui.drill = { id: pool[Math.floor(Math.random() * pool.length)].id, show: false }; render(false); $('.drill').scrollIntoView({ block: 'nearest' }); break; }
       case 'drillshow': ui.drill.show = true; render(false); break;
       case 'drillend': ui.drill = null; render(false); break;
-      case 'preadd': { var t = $('#preNew').value.trim(); if (!t) break; S.preCustom.push({ id: 'x' + L.uid(), t: t }); save(); render(false); break; }
-      case 'predel': { var j = S.preCustom.findIndex(function (x) { return x.id === id; }); if (j >= 0) { S.preCustom.splice(j, 1); delete S.pre[id]; save(); render(false); } break; }
+      case 'preadd': { var t = $('#preNew').value.trim(); if (!t) { toast('พิมพ์ข้อความก่อน'); break; } S.preCustom.push({ id: 'x' + L.uid(), t: t }); save(); dropDraft(['preNew']); render(false); break; }
+      case 'predel': { var j = S.preCustom.findIndex(function (x) { return x.id === id; }); if (j >= 0 && confirm('ลบรายการนี้?')) { S.preCustom.splice(j, 1); delete S.pre[id]; save(); render(false); } break; }
       case 'libt': ui.libTag = v; render(false); break;
       case 'export': {
         download('case-os-backup-' + new Date().toISOString().slice(0, 10) + '.json', exportJSON());
@@ -464,13 +522,13 @@
       case 'impok':
         if (ui.imp && ui.imp.ok && confirm('แทนที่ข้อมูลทั้งหมดในเครื่องนี้ด้วยไฟล์สำรอง?')) {
           try { var cur = localStorage.getItem(KEY); if (cur) localStorage.setItem(KEY + '.prev', cur); } catch (e2) {}
-          S = ui.imp.state; S.meta.lastExport = Date.now(); ui.imp = null; save(); render(false); toast('นำเข้าแล้ว');
+          locked = false; storageErr = ''; S = ui.imp.state; S.meta.lastExport = Date.now(); ui.imp = null; save(); render(false); toast('นำเข้าแล้ว');
         } break;
       case 'impcancel': ui.imp = null; render(false); break;
       case 'reset':
         if (confirm('ล้างข้อมูลทั้งหมดในเครื่องนี้? (ย้อนกลับไม่ได้ ถ้าไม่มีไฟล์สำรอง)') && confirm('ยืนยันอีกครั้ง: ล้างทั้งหมด')) {
           try { var c2 = localStorage.getItem(KEY); if (c2) localStorage.setItem(KEY + '.prev', c2); } catch (e3) {}
-          S = L.defaultState(); save(); render(false); toast('ล้างแล้ว (เหลือสำเนาล่าสุด 1 ชุดในเครื่อง)');
+          locked = false; storageErr = ''; S = L.defaultState(); save(); render(false); toast('ล้างแล้ว (เหลือสำเนาล่าสุด 1 ชุดในเครื่อง)');
         } break;
     }
   });
@@ -491,6 +549,7 @@
   function setTheme(t) {
     if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
     document.documentElement.setAttribute('data-pref', t);
+    document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { m.content = t === 'dark' || (t === 'auto' && m.media.indexOf('dark') >= 0) ? '#0f1117' : '#ffffff'; });
     try { localStorage.setItem(THEME, t); } catch (e) {}
   }
   try { var th = localStorage.getItem(THEME); if (th === 'dark' || th === 'light') setTheme(th); } catch (e) {}

@@ -61,6 +61,10 @@ test('migrate keeps data and fills gaps; garbage gives defaults', () => {
   assert.equal(L.migrate(null).name, 'CMCC 2027');
   assert.equal(L.migrate('x').dates.release, '2027-01-15');
 });
+test('migrate drops non-object rows from a damaged backup', () => {
+  const m = L.migrate({ v: 1, reqs: [null, { id: 'a' }], nums: [{ id: 'n', uses: [null] }], qa: ['x'], team: [null, null, null, null, null] });
+  assert.equal(m.reqs.length, 1); assert.deepEqual(m.nums[0].uses, []); assert.deepEqual(m.qa, []); assert.equal(m.team[0].role, 'Lead / Storyline');
+});
 test('validateImport accepts own export, rejects others', () => {
   const s = L.defaultState(); s.reqs.push({ id: 'a', text: 't', slides: '', status: 'draft', type: 'q' });
   const ok = L.validateImport(JSON.parse(JSON.stringify({ app: 'case-os', data: s })));

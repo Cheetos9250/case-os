@@ -88,6 +88,51 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(await p.evaluate(() => localStorage.getItem('caseos.v1.corrupt') === '{broken'), 'corrupt data copied aside');
   ok(/อ่านไม่ได้/.test(await p.locator('#banner').innerText()), 'corrupt banner shown');
 
+  // drafts, unsaved typing, focus, clicks right after an edit
+  await p.evaluate(() => localStorage.removeItem('caseos.v1')); await p.goto(base + '#/reqs'); await p.reload();
+  await p.fill('#reqPaste', 'ร่างที่ยังไม่กดเพิ่ม'); await p.reload();
+  ok(await p.inputValue('#reqPaste') === 'ร่างที่ยังไม่กดเพิ่ม', 'typed but not added text survives reload');
+  await p.click('[data-act=reqadd]'); ok(await p.inputValue('#reqPaste') === '', 'adding clears the box');
+  await p.locator('[data-k=src]').fill('ยังไม่ blur'); await p.reload();
+  ok(await p.locator('[data-k=src]').inputValue() === 'ยังไม่ blur', 'field being typed in is saved on reload');
+  await p.locator('[data-act=reqf][data-v=open]').focus(); await p.keyboard.press('Enter');
+  ok(await p.evaluate(() => document.activeElement.getAttribute('data-v') === 'open'), 'focus stays on the filter chip');
+  await p.click('[data-act=reqf][data-v=all]'); await p.locator('[data-k=slides]').fill('4');
+  const chip = await p.locator('[data-act=reqf][data-v=done]').boundingBox();
+  await p.mouse.move(chip.x + 10, chip.y + 10); await p.mouse.down(); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(150);
+  ok(await p.locator('.chip.on[data-v=done]').count() === 1, 'a slow click right after an edit is not lost');
+  await p.goto(base + '#/phases'); await p.locator('[data-date=submit]').focus();
+  for (const c of '02052027') { await p.keyboard.type(c); await p.waitForTimeout(60); }
+  ok(await p.inputValue('[data-date=submit]') === '2027-02-05', 'date typed on the keyboard is not scrambled');
+  await p.locator('h1').click(); await p.locator('[data-date=submit]').focus();
+  for (const c of '03102027') { await p.keyboard.type(c); await p.waitForTimeout(60); }
+  ok(await p.inputValue('[data-date=submit]') === '2027-03-10', 'retyping over an existing date is not scrambled');
+  await p.goto(base + '#/qa'); await p.selectOption('#qaF', 'ready'); await p.fill('#qaNew', 'คำถามใหม่'); await p.press('#qaNew', 'Enter');
+  ok(await p.locator('article.qa').count() === 1, 'Enter adds a question and the filter does not hide it');
+  await p.goto(base + '#/lib'); await p.fill('#libQ', 'synergy'); await p.locator('.lib .ph-h').first().click();
+  ok(await p.locator('.lib .ph-h').first().getAttribute('aria-expanded') === 'false', 'a search result can be collapsed');
+  const other = await ctx.newPage(); await other.goto(base + '#/reqs'); await other.click('[data-act=critadd]'); await other.close();
+  ok(await p.evaluate(() => window.__caseos.state().criteria.length) === 1, 'a save in another tab is picked up');
+  await p.goto(base + '#/reqs'); await p.fill('#reqPaste', 'ข้อเดียว'); await p.click('[data-act=reqadd]'); await p.locator('[data-k=src]').last().fill('พิมพ์ค้าง');
+  const tab3 = await ctx.newPage(); await tab3.goto(base + '#/reqs'); await tab3.click('[data-act=critadd]'); await tab3.close(); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => { const s = window.__caseos.state(); return s.criteria.length === 2 && s.reqs[s.reqs.length - 1].src === 'พิมพ์ค้าง'; }), 'typing here survives a save in another tab');
+  await p.evaluate(() => { const P = Storage.prototype, keep = P.setItem; P.setItem = () => { throw new Error('full'); }; document.querySelector('[data-act=critadd]').click(); P.setItem = keep; document.querySelector('[data-act=critadd]').click(); });
+  ok(!/บันทึกไม่ได้/.test(await p.textContent('#banner')), 'save error banner goes away once saving works');
+  await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; location.hash = '#/reqs'; }); await p.waitForSelector('#reqPaste');
+  await p.fill('#reqPaste', 'xx'); await p.click('[data-act=reqadd]'); await p.waitForTimeout(100);
+  ok(/บันทึกไม่ได้/.test(await p.textContent('#toast')), 'failed save says so instead of success');
+  await p.reload();
+  // long unbroken words and small targets on a phone
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => { const s = window.CaseLogic.defaultState(), w = 'W'.repeat(80);
+    s.preCustom = [{ id: 'x', t: w }]; s.nums = [{ id: 'n', label: w, value: '1', unit: '', src: '', uses: [{ slide: w, shown: w, note: '' }] }]; localStorage.setItem('caseos.v1', JSON.stringify(s)); });
+  for (const v of ['pre', 'nums']) {
+    await p.goto(base + '#/' + v); await p.reload(); if (v === 'nums') await p.click('[data-act=numv][data-v=slide]');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'long word does not scroll sideways: ' + v);
+    await p.goto(base + '#/home'); ok(await p.evaluate(() => { const n = document.querySelector('.hero-n'); return n.getBoundingClientRect().height < 80; }), 'countdown number stays on one line'); await p.goto(base + '#/' + v); if (v === 'nums') await p.click('[data-act=numv][data-v=slide]');
+    ok(await p.evaluate(() => [...document.querySelectorAll('.tb,.x,.chip')].every(e => e.getBoundingClientRect().height >= 44)), 'buttons at least 44px: ' + v);
+  }
+
   // layouts: no horizontal overflow, per view, 4 viewports x 2 schemes
   await p.evaluate(() => localStorage.removeItem('caseos.v1'));
   for (const [w, h] of [[1440, 900], [1180, 820], [820, 1180], [390, 844]]) for (const cs of ['light', 'dark']) {
