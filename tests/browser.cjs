@@ -81,6 +81,21 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await p.goto(base + '#/reqs'); ok(await p.locator('article.req').count() === 3, 'import restores');
   await p.goto(base + '#/backup'); fs.writeFileSync(f, '{"hello":1}'); await p.setInputFiles('#impFile', f); await p.waitForSelector('.warnline');
   ok(true, 'bad import file rejected with message');
+  // crafted backup: markup in every field must stay text, on every page
+  const c3 = await b.newContext(), x = await c3.newPage(); x.on('dialog', d => d.accept()); x.on('pageerror', e => errs.push(String(e)));
+  const evil = '"><img src=x class=evil onerror="window.pwned=1">', row = { id: evil, text: evil, src: evil, slides: evil, owner: evil, name: evil, weight: evil, pages: evil, label: evil, value: evil, unit: evil, changed: evil, q: evil, a: evil, ev: evil, backup: evil, t: evil };
+  const types = ['q', 'concept', 'comp', evil].map((type, i) => ({ ...row, id: evil + i, type, tag: evil, status: evil }));
+  fs.writeFileSync(f, JSON.stringify({ app: 'case-os', data: { v: 1, name: evil, modelVersion: evil, dates: { register: evil, release: evil, submit: evil, boot: evil, present: evil, final: evil },
+    team: Array(5).fill({ role: evil, name: evil }), meta: { created: evil, updated: evil, lastExport: evil }, gates: { [evil]: evil }, pre: { [evil]: evil },
+    reqs: types, criteria: types, qa: types, preCustom: types, nums: [{ ...row, uses: [{ slide: evil, shown: evil, note: evil }] }] } }));
+  await x.goto(base + '#/backup'); await x.setInputFiles('#impFile', f); await x.click('[data-act=impok]');
+  for (const v of ['home', 'reqs', 'phases', 'nums', 'qa', 'pre', 'lib', 'backup']) {
+    await x.goto(base + '#/' + v); if (v === 'backup') await x.reload();
+    if (v === 'qa') { await x.click('[data-act=drill]'); await x.click('[data-act=drillshow]'); }
+    let n = await x.locator('.evil').count(); if (v === 'nums') { await x.click('[data-act=numv][data-v=slide]'); n += await x.locator('.evil').count(); }
+    ok(n === 0 && !(await x.evaluate(() => window.pwned)), 'crafted backup stays plain text: ' + v);
+  }
+  await c3.close();
   ok(await p.evaluate(() => !!localStorage.getItem('caseos.v1.prev')), 'safety copy kept before replace');
 
   // corrupt storage is never overwritten silently

@@ -74,6 +74,14 @@ test('validateImport accepts own export, rejects others', () => {
   assert.equal(L.validateImport({ app: 'case-os', data: { v: 2 } }).ok, false);
   assert.equal(L.validateImport({ app: 'case-os', data: { v: 1, reqs: 'no' } }).ok, false);
 });
+test('migrate replaces ids that carry markup and keeps normal ones', () => {
+  const bad = '"><img src=x onerror=alert(1)>', rows = () => [{ id: 'ab12-x' }, { id: bad }, {}, { id: 7 }, { id: [bad] }];
+  const m = L.migrate({ v: 1, reqs: rows(), criteria: rows(), nums: rows(), qa: rows(), preCustom: rows() });
+  ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(k => {
+    assert.equal(m[k][0].id, 'ab12-x'); assert.equal(m[k][3].id, '7'); assert.notEqual(m[k][2].id, 'undefined');
+    m[k].forEach(r => assert.match(r.id, /^[\w-]+$/));
+  });
+});
 test('backupDue only when there is data and it is stale', () => {
   const s = L.defaultState(); assert.equal(L.backupDue(s), false);
   s.reqs.push({}); assert.equal(L.backupDue(s), true);

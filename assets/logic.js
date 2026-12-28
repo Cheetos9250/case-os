@@ -36,7 +36,9 @@
     s.dates = Object.assign({}, d.dates, o.dates || {});
     s.meta = Object.assign({}, d.meta, o.meta || {});
     function isObj(x) { return !!x && typeof x === 'object'; }
-    ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(function (k) { s[k] = Array.isArray(s[k]) ? s[k].filter(isObj) : []; });
+    /* ids go into HTML attributes and "a|b|c" keys: a crafted backup must not bring in markup */
+    function safeId(r) { r.id = /^[\w-]+$/.test(r.id || '') ? String(r.id) : uid(); }
+    ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(function (k) { s[k] = Array.isArray(s[k]) ? s[k].filter(isObj) : []; s[k].forEach(safeId); });
     if (!Array.isArray(s.team) || s.team.length !== 5 || !s.team.every(isObj)) s.team = d.team;
     if (!s.gates || typeof s.gates !== 'object') s.gates = {};
     if (!s.pre || typeof s.pre !== 'object') s.pre = {};

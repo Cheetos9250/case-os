@@ -56,7 +56,7 @@
   }
   function fk(ent, id, k) { return ent + '|' + id + '|' + k; }
   function field(ent, id, k, val, extra) {
-    return 'data-ent="' + ent + '" data-id="' + esc(id) + '" data-k="' + k + '" data-fk="' + fk(ent, id, k) + '" ' + (extra || '');
+    return 'data-ent="' + ent + '" data-id="' + esc(id) + '" data-k="' + k + '" data-fk="' + esc(fk(ent, id, k)) + '" ' + (extra || '');
   }
   function ago(ts) {
     if (!ts) return 'ยังไม่เคย';
@@ -150,7 +150,7 @@
     var cards = list.map(function (r) {
       var st = L.reqState(r), slides = L.parseSlides(r.slides);
       var badge = st === 'open' ? '<span class="b bad">ยังไม่มีสไลด์</span>' : st === 'done' ? '<span class="b ok">ครบ</span>' : '<span class="b warn">ร่าง</span>';
-      return '<article class="card req ' + st + '"><div class="row-top">' + badge + '<span class="mut">' + (slides.length ? 'สไลด์ ' + slides.join(', ') : '') + '</span><button class="x" data-act="del" data-ent="reqs" data-id="' + r.id + '" aria-label="ลบ">ลบ</button></div>' +
+      return '<article class="card req ' + st + '"><div class="row-top">' + badge + '<span class="mut">' + (slides.length ? 'สไลด์ ' + slides.join(', ') : '') + '</span><button class="x" data-act="del" data-ent="reqs" data-id="' + esc(r.id) + '" aria-label="ลบ">ลบ</button></div>' +
         '<label class="f"><span>ข้อกำหนด (ก๊อปคำโจทย์ตรงๆ)</span><textarea rows="2" ' + field('reqs', r.id, 'text') + '>' + esc(r.text) + '</textarea></label>' +
         '<div class="grid2">' +
         '<label class="f"><span>หน้า booklet / §</span><input type="text" ' + field('reqs', r.id, 'src') + ' value="' + esc(r.src) + '"></label>' +
@@ -169,7 +169,7 @@
         '<label class="f"><span>สไลด์ที่ตอบ</span><input type="text" ' + field('criteria', c.id, 'slides') + ' value="' + esc(c.slides) + '"></label>' +
         '<label class="f"><span>จำนวนหน้าที่ให้</span><input type="text" inputmode="numeric" ' + field('criteria', c.id, 'pages') + ' value="' + esc(c.pages) + '"></label></div>' +
         (fl.indexOf('no-slides') >= 0 ? '<span class="b bad">ยังไม่มีสไลด์</span> ' : '') + (fl.indexOf('few-pages') >= 0 ? '<span class="b warn">หน้าน้อยกว่าน้ำหนักคะแนน</span> ' : '') +
-        '<button class="x" data-act="del" data-ent="criteria" data-id="' + c.id + '">ลบ</button></article>';
+        '<button class="x" data-act="del" data-ent="criteria" data-id="' + esc(c.id) + '">ลบ</button></article>';
     }).join('');
     return '<section class="card"><h2>เพิ่มข้อกำหนดจาก booklet</h2>' +
       '<p class="mut">วางข้อความทั้งย่อหน้าได้ — 1 บรรทัด = 1 ข้อ (ตัดเลขนำหน้า/จุดหัวข้อให้)</p>' +
@@ -248,10 +248,10 @@
   function numCard(n) {
     var uses = (n.uses || []).map(function (u, i) {
       var st = L.compareNum(n.value, u.shown), lb = NUM_LBL[st];
-      return '<div class="use ' + st + '"><label class="f s"><span>สไลด์</span><input type="text" inputmode="numeric" data-nu="' + n.id + '|' + i + '|slide" data-fk="nu|' + n.id + '|' + i + '|slide" value="' + esc(u.slide) + '"></label>' +
-        '<label class="f s"><span>ที่เขียนบนสไลด์</span><input type="text" data-nu="' + n.id + '|' + i + '|shown" data-fk="nu|' + n.id + '|' + i + '|shown" value="' + esc(u.shown) + '"></label>' +
-        '<label class="f s"><span>หมายเหตุ</span><input type="text" data-nu="' + n.id + '|' + i + '|note" data-fk="nu|' + n.id + '|' + i + '|note" value="' + esc(u.note) + '" placeholder="เช่น ใน legend"></label>' +
-        '<span class="b ' + lb[0] + '">' + lb[1] + '</span><button class="x" data-act="nudel" data-id="' + n.id + '" data-i="' + i + '">ลบ</button></div>';
+      return '<div class="use ' + st + '"><label class="f s"><span>สไลด์</span><input type="text" inputmode="numeric" data-nu="' + esc(n.id) + '|' + i + '|slide" data-fk="nu|' + esc(n.id) + '|' + i + '|slide" value="' + esc(u.slide) + '"></label>' +
+        '<label class="f s"><span>ที่เขียนบนสไลด์</span><input type="text" data-nu="' + esc(n.id) + '|' + i + '|shown" data-fk="nu|' + esc(n.id) + '|' + i + '|shown" value="' + esc(u.shown) + '"></label>' +
+        '<label class="f s"><span>หมายเหตุ</span><input type="text" data-nu="' + esc(n.id) + '|' + i + '|note" data-fk="nu|' + esc(n.id) + '|' + i + '|note" value="' + esc(u.note) + '" placeholder="เช่น ใน legend"></label>' +
+        '<span class="b ' + lb[0] + '">' + lb[1] + '</span><button class="x" data-act="nudel" data-id="' + esc(n.id) + '" data-i="' + i + '">ลบ</button></div>';
     }).join('');
     return '<article class="card num"><div class="grid2">' +
       '<label class="f"><span>ชื่อ</span><input type="text" ' + field('nums', n.id, 'label') + ' value="' + esc(n.label) + '"></label>' +
@@ -259,7 +259,7 @@
       '<label class="f"><span>หน่วย</span><input type="text" ' + field('nums', n.id, 'unit') + ' value="' + esc(n.unit) + '"></label>' +
       '<label class="f"><span>ที่มาในโมเดล</span><input type="text" ' + field('nums', n.id, 'src') + ' value="' + esc(n.src) + '"></label></div>' +
       '<div class="mut sm">แก้ค่าล่าสุด ' + (n.changed ? L.fmtDate(new Date(n.changed)) : '–') + (n.uses.length ? '' : ' · <b class="warnt">ยังไม่ได้ลงสไลด์ไหนเลย</b>') + '</div>' +
-      uses + '<div class="row"><button class="btn ghost" data-act="nuadd" data-id="' + n.id + '">+ ลงสไลด์</button><button class="x" data-act="del" data-ent="nums" data-id="' + n.id + '">ลบตัวเลข</button></div></article>';
+      uses + '<div class="row"><button class="btn ghost" data-act="nuadd" data-id="' + esc(n.id) + '">+ ลงสไลด์</button><button class="x" data-act="del" data-ent="nums" data-id="' + esc(n.id) + '">ลบตัวเลข</button></div></article>';
   }
 
   /* ----- QA ----- */
@@ -286,7 +286,7 @@
           '<label class="f"><span>เจ้าของ</span><select ' + field('qa', q.id, 'owner') + '>' + opt(owners(), q.owner, '— เลือก —') + '</select></label>' +
           '<label class="f"><span>หมวด</span><select ' + field('qa', q.id, 'tag') + '>' + opt(D.QA_TAGS, q.tag) + '</select></label>' +
           '<label class="f"><span>สถานะ</span><select ' + field('qa', q.id, 'status') + '>' + opt(QA_ST, q.status) + '</select></label></div>' +
-          '<div class="row"><button class="x" data-act="del" data-ent="qa" data-id="' + q.id + '">ลบ</button></div></article>';
+          '<div class="row"><button class="x" data-act="del" data-ent="qa" data-id="' + esc(q.id) + '">ลบ</button></div></article>';
       }).join('') || '<p class="empty">ไม่มีคำถามตามตัวกรอง</p>');
   }
 
@@ -300,7 +300,7 @@
       order.map(function (g) {
         return '<section class="card"><h2>' + esc(g) + '</h2>' + groups[g].map(function (i) {
           if (i.auto) return '<div class="chk auto"><span class="box' + (i.done ? ' on' : '') + '">' + (i.done ? '✔' : '') + '</span><span>' + esc(i.t) + ' <a href="#/' + (i.auto === 'reqs' ? 'reqs' : 'nums') + '">ไปดู</a></span></div>';
-          return '<label class="chk"><input type="checkbox" data-pre="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + '><span>' + esc(i.t) + '</span>' + (i.custom ? '<button class="x" data-act="predel" data-id="' + i.id + '">ลบ</button>' : '') + '</label>';
+          return '<label class="chk"><input type="checkbox" data-pre="' + esc(i.id) + '"' + (i.done ? ' checked' : '') + '><span>' + esc(i.t) + '</span>' + (i.custom ? '<button class="x" data-act="predel" data-id="' + esc(i.id) + '">ลบ</button>' : '') + '</label>';
         }).join('') + '</section>';
       }).join('') +
       '<section class="card"><h2>เพิ่มข้อของทีม (เช่น กติกาเฉพาะของ CMCC)</h2><div class="row"><input id="preNew" type="text" placeholder="เช่น ส่งเป็น PDF ตั้งชื่อไฟล์ ชื่อทีม_CMCC"><button class="btn" data-act="preadd">เพิ่ม</button></div></section>';
@@ -322,7 +322,7 @@
         var open = q ? !ui.shut[c.id] : !!ui.open['l' + c.id];
         var body = c.list ? '<ul>' + c.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' :
           '<div class="tw"><table><thead><tr>' + c.rows[0].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + c.rows.slice(1).map(function (r) { return '<tr>' + r.map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
-        return '<section class="card lib"><button class="ph-h" data-act="tog" data-v="l' + c.id + '" data-id="' + c.id + '" aria-expanded="' + open + '"><span class="tagp">' + esc(c.tag) + '</span><span class="ph-t"><b>' + esc(c.title) + '</b></span><span class="ph-c">' + (open ? '–' : '+') + '</span></button>' +
+        return '<section class="card lib"><button class="ph-h" data-act="tog" data-v="l' + c.id + '" data-id="' + esc(c.id) + '" aria-expanded="' + open + '"><span class="tagp">' + esc(c.tag) + '</span><span class="ph-t"><b>' + esc(c.title) + '</b></span><span class="ph-c">' + (open ? '–' : '+') + '</span></button>' +
           (open ? '<div class="ph-b">' + body + '<p class="mut sm">ที่มา: ' + esc(c.src) + '</p></div>' : '') + '</section>';
       }).join('') || '<p class="empty">ไม่พบ</p>');
   }
