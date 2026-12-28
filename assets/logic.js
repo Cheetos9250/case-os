@@ -35,11 +35,14 @@
     var s = Object.assign({}, d, o);
     s.dates = Object.assign({}, d.dates, o.dates || {});
     s.meta = Object.assign({}, d.meta, o.meta || {});
-    ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
-    if (!Array.isArray(s.team) || s.team.length !== 5) s.team = d.team;
+    function isObj(x) { return !!x && typeof x === 'object'; }
+    /* ids go into HTML attributes and "a|b|c" keys: a crafted backup must not bring in markup */
+    function safeId(r) { r.id = /^[\w-]+$/.test(r.id || '') ? String(r.id) : uid(); }
+    ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(function (k) { s[k] = Array.isArray(s[k]) ? s[k].filter(isObj) : []; s[k].forEach(safeId); });
+    if (!Array.isArray(s.team) || s.team.length !== 5 || !s.team.every(isObj)) s.team = d.team;
     if (!s.gates || typeof s.gates !== 'object') s.gates = {};
     if (!s.pre || typeof s.pre !== 'object') s.pre = {};
-    s.nums.forEach(function (n) { if (!Array.isArray(n.uses)) n.uses = []; });
+    s.nums.forEach(function (n) { n.uses = Array.isArray(n.uses) ? n.uses.filter(isObj) : []; });
     return s;
   }
 

@@ -61,6 +61,10 @@ test('migrate keeps data and fills gaps; garbage gives defaults', () => {
   assert.equal(L.migrate(null).name, 'CMCC 2027');
   assert.equal(L.migrate('x').dates.release, '2027-01-15');
 });
+test('migrate drops non-object rows from a damaged backup', () => {
+  const m = L.migrate({ v: 1, reqs: [null, { id: 'a' }], nums: [{ id: 'n', uses: [null] }], qa: ['x'], team: [null, null, null, null, null] });
+  assert.equal(m.reqs.length, 1); assert.deepEqual(m.nums[0].uses, []); assert.deepEqual(m.qa, []); assert.equal(m.team[0].role, 'Lead / Storyline');
+});
 test('validateImport accepts own export, rejects others', () => {
   const s = L.defaultState(); s.reqs.push({ id: 'a', text: 't', slides: '', status: 'draft', type: 'q' });
   const ok = L.validateImport(JSON.parse(JSON.stringify({ app: 'case-os', data: s })));
@@ -69,6 +73,14 @@ test('validateImport accepts own export, rejects others', () => {
   assert.equal(L.validateImport([]).ok, false);
   assert.equal(L.validateImport({ app: 'case-os', data: { v: 2 } }).ok, false);
   assert.equal(L.validateImport({ app: 'case-os', data: { v: 1, reqs: 'no' } }).ok, false);
+});
+test('migrate replaces ids that carry markup and keeps normal ones', () => {
+  const bad = '"><img src=x onerror=alert(1)>', rows = () => [{ id: 'ab12-x' }, { id: bad }, {}, { id: 7 }, { id: [bad] }];
+  const m = L.migrate({ v: 1, reqs: rows(), criteria: rows(), nums: rows(), qa: rows(), preCustom: rows() });
+  ['reqs', 'criteria', 'nums', 'qa', 'preCustom'].forEach(k => {
+    assert.equal(m[k][0].id, 'ab12-x'); assert.equal(m[k][3].id, '7'); assert.notEqual(m[k][2].id, 'undefined');
+    m[k].forEach(r => assert.match(r.id, /^[\w-]+$/));
+  });
 });
 test('backupDue only when there is data and it is stale', () => {
   const s = L.defaultState(); assert.equal(L.backupDue(s), false);
