@@ -166,6 +166,11 @@ test('sumCheck finds amounts however they are separated', () => {
   assert.deepEqual(v('A 40% / B 60%'), [40, 60]);
   assert.deepEqual(v('A 40% B 60%'), [40, 60]);
   assert.deepEqual(v('A 40 / B 60'), [40, 60]);
+  assert.deepEqual(v('A 40 B 60'), [40, 60]);
+  assert.deepEqual(v('40 M 60 M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M, 60'), [40e6, 60]);
+  assert.deepEqual(v('40M 60M'), [40e6, 60e6]);
+  assert.deepEqual(v('USD-20 120'), [-20, 120]);
   assert.deepEqual(v('(1.5M), 2M; .5M'), [-1500000, 2000000, 500000]);
 });
 test('sumCheck: any list of amounts reads back the same with every separator', () => {

@@ -141,14 +141,17 @@
   }
   /* find each amount instead of guessing separators: "1,200, 800" -> [1200, 800] ; "40 ล้าน 60 ล้าน" -> two amounts ;
      "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
+  var LONE = /^\s+[kmb]\b/i;
   function amounts(text) {
     var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], m;
     var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
     while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
     hits.forEach(function (h, i) {
-      var rest = s.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : s.length).split(/[,;\n|\/+=]/)[0];
-      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !/[\d%A-Za-zก-๙]/.test(s.charAt(h.at - 1));   // "10-20" is a range, not minus 20
-      out.push((neg ? -h.n : h.n) * scaleOf(rest));
+      var last = i === hits.length - 1, raw = s.slice(h.end, last ? s.length : hits[i + 1].at), rest = raw.split(/[,;\n|\/+=]/)[0];
+      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !/[\d%]/.test(s.charAt(h.at - 1));   // "10-20" is a range, not minus 20
+      /* "A 40 B 60": B names the next amount; "40 B 60 B": B is billion */
+      var label = !last && raw === rest && LONE.test(rest) && !LONE.test(s.slice(hits[hits.length - 1].end));
+      out.push((neg ? -h.n : h.n) * (label ? 1 : scaleOf(rest)));
     });
     return out;
   }
