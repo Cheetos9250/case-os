@@ -147,3 +147,12 @@ test('number check: review findings stay fixed', () => {
   assert.equal(L.sumCheck('60 +40', '100').ok, true);
   assert.equal(L.sumCheck('0.3333334 0.3333334 0.3333332', '1').ok, true);
 });
+test('sumCheck: written negatives and trillion-scale sums', () => {
+  assert.equal(L.sumCheck('120 ( 20 )', '100').ok, true);
+  assert.equal(L.sumCheck('120 –20', '100').ok, true);
+  assert.equal(L.sumCheck('120 -฿ 20', '100').ok, true);
+  assert.equal(L.sumCheck('120฿ 40฿', '160').ok, true);
+  assert.equal(L.sumCheck('- 20\n- 80', '').ok, true);
+  assert.deepEqual([L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').ok, L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').diff], [true, 0]);
+  assert.equal(L.sumCheck('0.17 trillion 0.1 trillion', '270,000,000,001').ok, false);
+});

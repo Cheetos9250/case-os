@@ -121,7 +121,7 @@
   }
   function compareParsed(a, b) {
     var av = a.n * a.scale, bv = b.n * b.scale;
-    if (a.pct !== b.pct) return near(av, bv, 0.005) || near(av, a.pct ? bv * 100 : bv / 100, FLOAT) ? 'unit' : 'bad';
+    if (a.pct !== b.pct) return a.n === b.n || near(av, bv, 0.005) || near(av, a.pct ? bv * 100 : bv / 100, FLOAT) ? 'unit' : 'bad';
     if (near(av, bv, FLOAT)) return 'ok';
     if (a.n === b.n) return 'unit';
     return near(av, bv, 0.005) ? 'round' : 'bad';
@@ -140,8 +140,9 @@
   }
   /* "1,200, 800" -> ["1200","800"] ; "40 ล้าน 60 ล้าน" -> two parts. A comma inside a thousands group is not a separator */
   function splitParts(text) {
-    return thaiDigits(text || '').replace(/(^|[^\d.,])(\d{1,3}(?:,\d{3})+)(?!\d|,\d)/g, function (_, pre, n) { return pre + n.replace(/,/g, ''); })
-      .split(/[,;\n]+|\s+(?=[(+\-−฿$€£]*\.?\d)/);
+    return thaiDigits(text || '').replace(/[−–]/g, '-').replace(/(\([฿$€£]?|-[฿$€£])\s+(?=[฿$€£]?\.?\d)/g, '$1')
+      .replace(/(^|[^\d.,])(\d{1,3}(?:,\d{3})+)(?!\d|,\d)/g, function (_, pre, n) { return pre + n.replace(/,/g, ''); })
+      .split(/[,;\n]+|\s+(?=[(+\-฿$€£]*\.?\d)/);
   }
   /* parts must add up to total (default 100) */
   function sumCheck(partsText, totalText) {
@@ -151,7 +152,10 @@
     var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
     var values = parts.map(function (p) { return p.n * p.scale; });
     var sum = r6(values.reduce(function (a, v) { return a + v; }, 0)), tot = r6(t.n * t.scale);
-    return { sum: sum, total: tot, diff: r6(sum - tot), ok: Math.abs(sum - tot) < 1e-9, count: parts.length, values: values.map(r6) };
+    var size = values.reduce(function (a, v) { return a + Math.abs(v); }, 0);
+    var ok = Math.abs(sum - tot) <= Math.max(1e-9, size * FLOAT);   // big sums carry floating-point noise
+    if (ok) sum = tot;
+    return { sum: sum, total: tot, diff: r6(sum - tot), ok: ok, count: parts.length, values: values.map(r6) };
   }
 
   /* ---- requirements ---- */
