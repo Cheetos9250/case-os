@@ -116,7 +116,7 @@
     var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
     if (!u || (u.scale === 1 && !u.pct)) return compareParsed(a, b);
     var full = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
-    if (b.scale !== 1 || b.pct || full === 'ok' || /฿|บาท|baht|thb/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท", "฿2"): it must fit the model's
+    if (b.scale !== 1 || b.pct || full === 'ok' || /[฿$€£]|บาท|baht|thb|usd|eur|gbp/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท", "฿2"): it must fit the model's
     var bare = compareParsed(a, b);                             // bare digits on the slide: same unit as the model, or written out in full
     return bare === 'bad' ? full : bare;
   }
@@ -143,7 +143,7 @@
      "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
   var LONE = /^\s+[kmb]\s*$/i;
   function amounts(text) {
-    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], labelled = false, m;
+    var s = thaiDigits(text || '').replace(/[−–]/g, '-').replace(/[A-Za-zก-๙]+\s*:/g, ', '), out = [], hits = [], labelled = false, m;
     var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
     while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
     hits.forEach(function (h, i) {
