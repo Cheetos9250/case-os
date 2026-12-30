@@ -211,7 +211,7 @@
 
   /* ----- numbers ----- */
   var NUM_LBL = { ok: ['ok', 'ตรง'], round: ['warn', 'ปัดต่างกัน'], unit: ['warn', 'หน่วย/ตัวคูณต่างกัน'], bad: ['bad', 'ไม่ตรง'], empty: ['warn', 'อ่านเป็นตัวเลขไม่ได้'] };
-  function nf(x) { return x.toLocaleString('en-US', { maximumFractionDigits: 6 }); }
+  function nf(x) { return x.toLocaleString('en-US', { maximumFractionDigits: 9 }); }
   function vNums() {
     var ns = L.numSummary(S.nums);
     var head = '<div class="grid4"><div class="stat ' + (ns.bad ? 'bad' : '') + '"><span class="stat-t">ไม่ตรง</span><span class="stat-n">' + ns.bad + '</span></div><div class="stat ' + (ns.warn ? 'warn' : '') + '"><span class="stat-t">ควรตรวจ</span><span class="stat-n">' + ns.warn + '</span></div><div class="stat"><span class="stat-t">ตัวเลขหลัก</span><span class="stat-n">' + ns.total + '</span></div><div class="stat ' + (ns.unused ? 'warn' : '') + '"><span class="stat-t">ยังไม่ลงสไลด์</span><span class="stat-n">' + ns.unused + '</span></div></div>';

@@ -116,7 +116,7 @@
     var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
     if (!u || (u.scale === 1 && !u.pct)) return compareParsed(a, b);
     var full = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
-    if (b.scale !== 1 || b.pct || full === 'ok' || /\d\s*(บาท|baht|thb)/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท"): it must fit the model's
+    if (b.scale !== 1 || b.pct || full === 'ok' || /฿|บาท|baht|thb/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท", "฿2"): it must fit the model's
     var bare = compareParsed(a, b);                             // bare digits on the slide: same unit as the model, or written out in full
     return bare === 'bad' ? full : bare;
   }
@@ -143,7 +143,7 @@
      "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
   var LONE = /^\s+[kmb]\s*$/i;
   function amounts(text) {
-    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], label = false, m;
+    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], labelled = false, m;
     var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
     while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
     hits.forEach(function (h, i) {
@@ -152,7 +152,8 @@
       var range = i > 0 && /^[^\s,;|\/+=]*$/.test(s.slice(hits[i - 1].end, h.at));
       var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !range;
       /* "A 40 B 60": the list opens with a label, so B names the next amount; in "40 B 60 M" B is billion */
-      label = (i ? label : /(^|\s)[A-Za-z]\s+$/.test(s.slice(0, h.at))) && !last && raw === rest && LONE.test(rest);
+      if (!i) labelled = /(^|\s)[A-Za-z]\s+$/.test(s.slice(0, h.at));
+      var label = labelled && !last && raw === rest && LONE.test(rest);
       out.push((neg ? -h.n : h.n) * (label ? 1 : scaleOf(rest)));
     });
     return out;
@@ -162,12 +163,12 @@
     var values = amounts(partsText);
     var t = totalText === '' || totalText === undefined ? { n: 100, scale: 1 } : parseNum(totalText);
     if (!values.length || !t) return null;
-    var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
+    var tidy = function (x, digits) { return +x.toPrecision(digits || 15); };   // drops 0.30000000000000004 but never hides a real difference
     var sum = values.reduce(function (a, v) { return a + v; }, 0), tot = t.n * t.scale;
     var size = values.reduce(function (a, v) { return a + Math.abs(v); }, 0);
     var ok = Math.abs(sum - tot) <= Math.max(1e-9, size * FLOAT);   // big sums carry floating-point noise
     if (ok) sum = tot;
-    return { sum: r6(sum), total: r6(tot), diff: r6(sum - tot), ok: ok, count: values.length, values: values.map(r6) };
+    return { sum: tidy(sum), total: tidy(tot), diff: tidy(tidy(sum) - tidy(tot), 9), ok: ok, count: values.length, values: values.map(function (x) { return tidy(x); }) };
   }
 
   /* ---- requirements ---- */

@@ -174,7 +174,11 @@ test('sumCheck finds amounts however they are separated', () => {
   assert.deepEqual(v('40 M 60K 5'), [40e6, 60e3, 5]);
   assert.deepEqual(v('A 40 B 50 K 60'), [40, 50, 60]);
   assert.deepEqual(v('A 40 M B 60 M'), [40e6, 60e6]);
+  assert.deepEqual(v('A 30 C 30 B 40'), [30, 30, 40]);
   assert.equal(L.sumCheck('40 60', '100.0000004').ok, false);
+  assert.ok(Math.abs(L.sumCheck('40 60', '100.0000004').diff + 4e-7) < 1e-12);
+  assert.equal(L.compareNum('2', '฿2', 'ล้านบาท'), 'unit');
+  assert.equal(L.compareNum('2', '฿2M', 'ล้านบาท'), 'ok');
   assert.equal(L.compareNum('2', '2 บาท', 'ล้านบาท'), 'unit');
   assert.equal(L.compareNum('2', '2 ล้านบาท', 'ล้านบาท'), 'ok');
   assert.equal(L.compareNum('2', '2 บาท', 'บาท'), 'ok');
