@@ -156,3 +156,21 @@ test('sumCheck: written negatives and trillion-scale sums', () => {
   assert.deepEqual([L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').ok, L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').diff], [true, 0]);
   assert.equal(L.sumCheck('0.17 trillion 0.1 trillion', '270,000,000,001').ok, false);
 });
+test('sumCheck finds amounts however they are separated', () => {
+  const v = t => L.sumCheck(t, '').values;
+  assert.deepEqual(v('1,200.50,2,300.50'), [1200.5, 2300.5]);
+  assert.deepEqual(v('120 - ฿20'), [120, -20]);
+  assert.deepEqual(v('USD40 USD60'), [40, 60]);
+  assert.deepEqual(v('10-20'), [10, 20]);
+  assert.deepEqual(v('๑,๒๐๐ ๘๐๐'), [1200, 800]);
+  assert.deepEqual(v('A 40% / B 60%'), [40, 60]);
+  assert.deepEqual(v('A 40% B 60%'), [40, 60]);
+  assert.deepEqual(v('A 40 / B 60'), [40, 60]);
+  assert.deepEqual(v('(1.5M), 2M; .5M'), [-1500000, 2000000, 500000]);
+});
+test('sumCheck: any list of amounts reads back the same with every separator', () => {
+  const lists = [[1200, 800], [40, 30, 30], [1234567, 89, 5.25], [0.5, 1000, 999]];
+  for (const l of lists) for (const sep of [' ', ', ', '; ', '\n', ' + ', ' | '])
+    for (const w of [x => String(x), x => x.toLocaleString('en-US'), x => '฿' + x.toLocaleString('en-US'), x => x + ' บาท'])
+      assert.deepEqual(L.sumCheck(l.map(w).join(sep), '').values, l, JSON.stringify(l.map(w).join(sep)));
+});

@@ -87,6 +87,7 @@
   var TH = { 'ร้อย': 1e2, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5 };
   function thaiDigits(s) { return String(s).replace(/[๐-๙]/g, function (c) { return c.charCodeAt(0) - 0x0E50; }); }
   function scaleOf(rest) {
+    if (/^\s*%/.test(rest)) return 1;                                // "40% B 60%": B is a label, not billion
     var m = SCALE_RE.exec(rest.trim().slice(0, 24).split(/\d/)[0]);   // stop at the next number
     if (!m || m.index >= 10) return 1;
     if (m[2]) return (TH[m[1]] || 1) * Math.pow(1e6, m[2].length / 'ล้าน'.length);
@@ -138,24 +139,30 @@
     });
     return { bad: bad, warn: warn, unused: unused, uses: uses, total: nums.length };
   }
-  /* "1,200, 800" -> ["1200","800"] ; "40 ล้าน 60 ล้าน" -> two parts. A comma inside a thousands group is not a separator */
-  function splitParts(text) {
-    return thaiDigits(text || '').replace(/[−–]/g, '-').replace(/(\([฿$€£]?|-[฿$€£])\s+(?=[฿$€£]?\.?\d)/g, '$1')
-      .replace(/(^|[^\d.,])(\d{1,3}(?:,\d{3})+)(?!\d|,\d)/g, function (_, pre, n) { return pre + n.replace(/,/g, ''); })
-      .split(/[,;\n]+|\s+(?=[(+\-฿$€£]*\.?\d)/);
+  /* find each amount instead of guessing separators: "1,200, 800" -> [1200, 800] ; "40 ล้าน 60 ล้าน" -> two amounts ;
+     "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
+  function amounts(text) {
+    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], m;
+    var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
+    while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
+    hits.forEach(function (h, i) {
+      var rest = s.slice(h.end, i + 1 < hits.length ? hits[i + 1].at : s.length).split(/[,;\n|\/+=]/)[0];
+      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !/[\d%A-Za-zก-๙]/.test(s.charAt(h.at - 1));   // "10-20" is a range, not minus 20
+      out.push((neg ? -h.n : h.n) * scaleOf(rest));
+    });
+    return out;
   }
   /* parts must add up to total (default 100) */
   function sumCheck(partsText, totalText) {
-    var parts = splitParts(partsText).map(function (p) { return parseNum(p); }).filter(Boolean);
+    var values = amounts(partsText);
     var t = totalText === '' || totalText === undefined ? { n: 100, scale: 1 } : parseNum(totalText);
-    if (!parts.length || !t) return null;
+    if (!values.length || !t) return null;
     var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
-    var values = parts.map(function (p) { return p.n * p.scale; });
     var sum = r6(values.reduce(function (a, v) { return a + v; }, 0)), tot = r6(t.n * t.scale);
     var size = values.reduce(function (a, v) { return a + Math.abs(v); }, 0);
     var ok = Math.abs(sum - tot) <= Math.max(1e-9, size * FLOAT);   // big sums carry floating-point noise
     if (ok) sum = tot;
-    return { sum: sum, total: tot, diff: r6(sum - tot), ok: ok, count: parts.length, values: values.map(r6) };
+    return { sum: sum, total: tot, diff: r6(sum - tot), ok: ok, count: values.length, values: values.map(r6) };
   }
 
   /* ---- requirements ---- */
