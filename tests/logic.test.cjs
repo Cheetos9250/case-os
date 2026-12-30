@@ -170,6 +170,12 @@ test('sumCheck finds amounts however they are separated', () => {
   assert.deepEqual(v('40 M 60 M'), [40e6, 60e6]);
   assert.deepEqual(v('40 M, 60'), [40e6, 60]);
   assert.deepEqual(v('40M 60M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M 60M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M 60K 5'), [40e6, 60e3, 5]);
+  assert.deepEqual(v('A 40 B 50 K 60'), [40, 50, 60]);
+  assert.deepEqual(v('1M-2M'), [1e6, 2e6]);
+  assert.deepEqual(v('120,-20'), [120, -20]);
+  assert.deepEqual(v('120 USD-20'), [120, -20]);
   assert.deepEqual(v('USD-20 120'), [-20, 120]);
   assert.deepEqual(v('(1.5M), 2M; .5M'), [-1500000, 2000000, 500000]);
 });

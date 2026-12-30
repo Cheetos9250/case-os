@@ -143,14 +143,16 @@
      "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
   var LONE = /^\s+[kmb]\b/i;
   function amounts(text) {
-    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], m;
+    var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], label = false, m;
     var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
     while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
     hits.forEach(function (h, i) {
       var last = i === hits.length - 1, raw = s.slice(h.end, last ? s.length : hits[i + 1].at), rest = raw.split(/[,;\n|\/+=]/)[0];
-      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !/[\d%]/.test(s.charAt(h.at - 1));   // "10-20" is a range, not minus 20
-      /* "A 40 B 60": B names the next amount; "40 B 60 B": B is billion */
-      var label = !last && raw === rest && LONE.test(rest) && !LONE.test(s.slice(hits[hits.length - 1].end));
+      /* a hyphen glued to the amount before it is a range ("10-20", "1M-2M"), not a minus */
+      var range = i > 0 && /^[^\s,;|\/+=]*$/.test(s.slice(hits[i - 1].end, h.at));
+      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !range;
+      /* "A 40 B 60": the list opens with a label, so B names the next amount; in "40 B 60 M" B is billion */
+      label = (i ? label : /(^|\s)[A-Za-z]\s+$/.test(s.slice(0, h.at))) && !last && raw === rest && LONE.test(rest);
       out.push((neg ? -h.n : h.n) * (label ? 1 : scaleOf(rest)));
     });
     return out;
