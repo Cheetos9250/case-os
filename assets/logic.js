@@ -116,7 +116,7 @@
     var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
     if (!u || (u.scale === 1 && !u.pct)) return compareParsed(a, b);
     var full = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
-    if (b.scale !== 1 || b.pct || full === 'ok') return full;   // the slide states its own multiplier: it must fit the model's unit
+    if (b.scale !== 1 || b.pct || full === 'ok' || /\d\s*(บาท|baht|thb)/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท"): it must fit the model's
     var bare = compareParsed(a, b);                             // bare digits on the slide: same unit as the model, or written out in full
     return bare === 'bad' ? full : bare;
   }
@@ -141,7 +141,7 @@
   }
   /* find each amount instead of guessing separators: "1,200, 800" -> [1200, 800] ; "40 ล้าน 60 ล้าน" -> two amounts ;
      "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
-  var LONE = /^\s+[kmb]\b/i;
+  var LONE = /^\s+[kmb]\s*$/i;
   function amounts(text) {
     var s = thaiDigits(text || '').replace(/[−–]/g, '-'), out = [], hits = [], label = false, m;
     var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
@@ -163,11 +163,11 @@
     var t = totalText === '' || totalText === undefined ? { n: 100, scale: 1 } : parseNum(totalText);
     if (!values.length || !t) return null;
     var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
-    var sum = r6(values.reduce(function (a, v) { return a + v; }, 0)), tot = r6(t.n * t.scale);
+    var sum = values.reduce(function (a, v) { return a + v; }, 0), tot = t.n * t.scale;
     var size = values.reduce(function (a, v) { return a + Math.abs(v); }, 0);
     var ok = Math.abs(sum - tot) <= Math.max(1e-9, size * FLOAT);   // big sums carry floating-point noise
     if (ok) sum = tot;
-    return { sum: sum, total: tot, diff: r6(sum - tot), ok: ok, count: values.length, values: values.map(r6) };
+    return { sum: r6(sum), total: r6(tot), diff: r6(sum - tot), ok: ok, count: values.length, values: values.map(r6) };
   }
 
   /* ---- requirements ---- */
