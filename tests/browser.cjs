@@ -44,7 +44,13 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(await p.locator('.use.bad').count() === 1, 'mismatch 2.2 vs 2.0 is flagged');
   await p.locator('[data-nu$="|shown"]').fill('2.2'); await p.locator('[data-nu$="|shown"]').blur(); await p.waitForTimeout(100);
   ok(await p.locator('.use.ok').count() === 1, 'fixing it shows ok');
-  await p.click('[data-act=numv][data-v=sum]'); await p.fill('#sumParts', '2.0 0.3 0.2 0.3'); await p.fill('#sumTotal', '3.0'); await p.locator('#sumTotal').blur(); await p.waitForTimeout(200);
+  await p.locator('[data-nu$="|shown"]').fill('2.2 ล้าน'); await p.locator('[data-nu$="|shown"]').blur(); await p.waitForTimeout(100);
+  ok(await p.locator('.use.ok').count() === 1, 'the unit field counts: 2.2 [ล้านบาท] = 2.2 ล้าน');
+  await p.locator('[data-nu$="|shown"]').fill('2.2 แสนล้าน'); await p.locator('[data-nu$="|shown"]').blur(); await p.waitForTimeout(100);
+  ok(await p.locator('.use.unit').count() === 1, '2.2 แสนล้าน is not taken for 2.2 ล้าน');
+  await p.click('[data-act=numv][data-v=sum]'); await p.fill('#sumParts', '1,200, 800'); await p.fill('#sumTotal', '2,000'); await p.locator('#sumTotal').blur(); await p.waitForTimeout(200);
+  ok(/1,200 \+ 800/.test(await p.locator('main').innerText()) && await p.locator('.okline').count() === 1, 'sum check reads 1,200 as one number and shows what it read');
+  await p.fill('#sumParts', '2.0 0.3 0.2 0.3'); await p.fill('#sumTotal', '3.0'); await p.locator('#sumTotal').blur(); await p.waitForTimeout(200);
   ok(/≠ 3/.test(await p.locator('.warnline').first().innerText()), 'sum check flags 2.8 != 3.0');
 
   // phases

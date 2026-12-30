@@ -211,13 +211,14 @@
 
   /* ----- numbers ----- */
   var NUM_LBL = { ok: ['ok', 'ตรง'], round: ['warn', 'ปัดต่างกัน'], unit: ['warn', 'หน่วย/ตัวคูณต่างกัน'], bad: ['bad', 'ไม่ตรง'], empty: ['warn', 'อ่านเป็นตัวเลขไม่ได้'] };
+  function nf(x) { return x.toLocaleString('en-US', { maximumFractionDigits: 6 }); }
   function vNums() {
     var ns = L.numSummary(S.nums);
     var head = '<div class="grid4"><div class="stat ' + (ns.bad ? 'bad' : '') + '"><span class="stat-t">ไม่ตรง</span><span class="stat-n">' + ns.bad + '</span></div><div class="stat ' + (ns.warn ? 'warn' : '') + '"><span class="stat-t">ควรตรวจ</span><span class="stat-n">' + ns.warn + '</span></div><div class="stat"><span class="stat-t">ตัวเลขหลัก</span><span class="stat-n">' + ns.total + '</span></div><div class="stat ' + (ns.unused ? 'warn' : '') + '"><span class="stat-t">ยังไม่ลงสไลด์</span><span class="stat-n">' + ns.unused + '</span></div></div>';
     var tabs = '<div class="chips"><button class="chip' + (ui.numView === 'num' ? ' on' : '') + '" data-act="numv" data-v="num">ตามตัวเลข</button><button class="chip' + (ui.numView === 'slide' ? ' on' : '') + '" data-act="numv" data-v="slide">ตามสไลด์</button><button class="chip' + (ui.numView === 'sum' ? ' on' : '') + '" data-act="numv" data-v="sum">เช็กผลรวม</button></div>';
     var body = '';
     if (ui.numView === 'num') {
-      body = '<section class="card"><h2>เพิ่มตัวเลขหลักของโมเดล</h2><p class="mut">พิมพ์ครั้งเดียวจากโมเดล (ชีต Output) แล้วบันทึกว่าไปโผล่ในสไลด์ไหนบ้าง ตัวเลขที่พิมพ์ได้: 26.4, 2.2M, 11.4%, 2.2 ล้าน</p>' +
+      body = '<section class="card"><h2>เพิ่มตัวเลขหลักของโมเดล</h2><p class="mut">พิมพ์ครั้งเดียวจากโมเดล (ชีต Output) แล้วบันทึกว่าไปโผล่ในสไลด์ไหนบ้าง ตัวเลขที่พิมพ์ได้: 26.4, 2.2M, 11.4%, 2.2 ล้าน, 3 แสนล้าน, (1.5M) = ติดลบ</p>' +
         '<div class="grid2"><label class="f"><span>ชื่อตัวเลข</span><input id="nLabel" type="text" placeholder="เช่น EV ของเป้าหมาย"></label>' +
         '<label class="f"><span>ค่าในโมเดล</span><input id="nVal" type="text" inputmode="decimal" placeholder="เช่น 26.4"></label>' +
         '<label class="f"><span>หน่วย</span><input id="nUnit" type="text" placeholder="ล้านบาท / % / เท่า"></label>' +
@@ -232,7 +233,7 @@
       var keys = Object.keys(by).sort(function (a, b) { return (+a || 999) - (+b || 999); });
       body = keys.length ? keys.map(function (k) {
         return '<section class="card"><h2>สไลด์ ' + esc(k) + '</h2>' + by[k].map(function (x) {
-          var st = L.compareNum(x.n.value, x.u.shown), lb = NUM_LBL[st];
+          var st = L.compareNum(x.n.value, x.u.shown, x.n.unit), lb = NUM_LBL[st];
           return '<div class="urow"><span>' + esc(x.n.label) + '</span><span>สไลด์แสดง <b>' + esc(x.u.shown) + '</b> / โมเดล <b>' + esc(x.n.value) + '</b></span><span class="b ' + lb[0] + '">' + lb[1] + '</span></div>';
         }).join('') + '</section>';
       }).join('') : '<p class="empty">ยังไม่มีการบันทึกว่าตัวเลขไปอยู่สไลด์ไหน</p>';
@@ -241,13 +242,13 @@
       body = '<section class="card"><h2>เช็กผลรวม (กราฟวงกลม / งบ)</h2><p class="mut">ใส่ส่วนย่อยทั้งหมด คั่นด้วยเว้นวรรคหรือจุลภาค — ค่าเริ่มต้นยอดรวม = 100 (บทเรียน KHC: legend รวม 2.8M แต่เขียนงบรวม 3.0M)</p>' +
         '<label class="f"><span>ส่วนย่อย</span><textarea id="sumParts" data-fk="sum|parts" rows="2" placeholder="2.0 0.3 0.2 0.3">' + esc(ui.sum.parts) + '</textarea></label>' +
         '<label class="f"><span>ยอดรวมที่เขียนในสไลด์ (เว้นว่าง = 100)</span><input id="sumTotal" data-fk="sum|total" type="text" value="' + esc(ui.sum.total) + '" placeholder="3.0"></label>' +
-        (r ? '<p class="' + (r.ok ? 'okline' : 'warnline') + '">ผลรวม ' + r.sum + ' ' + (r.ok ? '= ' + r.total + ' ✔ ตรง' : '≠ ' + r.total + ' (ต่าง ' + r.diff + ')') + ' · ' + r.count + ' ส่วน</p>' : '<p class="mut">ยังไม่มีตัวเลข</p>') + '</section>';
+        (r ? '<p class="' + (r.ok ? 'okline' : 'warnline') + '">ผลรวม ' + nf(r.sum) + ' ' + (r.ok ? '= ' + nf(r.total) + ' ✔ ตรง' : '≠ ' + nf(r.total) + ' (ต่าง ' + nf(r.diff) + ')') + ' · ' + r.count + ' ส่วน</p><p class="mut sm">อ่านได้: ' + r.values.map(nf).join(' + ') + '</p>' : '<p class="mut">ยังไม่มีตัวเลข</p>') + '</section>';
     }
     return head + tabs + body;
   }
   function numCard(n) {
     var uses = (n.uses || []).map(function (u, i) {
-      var st = L.compareNum(n.value, u.shown), lb = NUM_LBL[st];
+      var st = L.compareNum(n.value, u.shown, n.unit), lb = NUM_LBL[st];
       return '<div class="use ' + st + '"><label class="f s"><span>สไลด์</span><input type="text" inputmode="numeric" data-nu="' + esc(n.id) + '|' + i + '|slide" data-fk="nu|' + esc(n.id) + '|' + i + '|slide" value="' + esc(u.slide) + '"></label>' +
         '<label class="f s"><span>ที่เขียนบนสไลด์</span><input type="text" data-nu="' + esc(n.id) + '|' + i + '|shown" data-fk="nu|' + esc(n.id) + '|' + i + '|shown" value="' + esc(u.shown) + '"></label>' +
         '<label class="f s"><span>หมายเหตุ</span><input type="text" data-nu="' + esc(n.id) + '|' + i + '|note" data-fk="nu|' + esc(n.id) + '|' + i + '|note" value="' + esc(u.note) + '" placeholder="เช่น ใน legend"></label>' +

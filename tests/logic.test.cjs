@@ -89,3 +89,50 @@ test('backupDue only when there is data and it is stale', () => {
   s.meta.lastExport = Date.now() - 5 * 86400000; s.meta.updated = Date.now(); assert.equal(L.backupDue(s), true);
   s.meta.updated = s.meta.lastExport - 1; assert.equal(L.backupDue(s), false);
 });
+test('compareNum: Thai multipliers are not mixed up', () => {
+  assert.equal(L.compareNum('3 แสนล้าน', '3 ล้าน'), 'unit');
+  assert.equal(L.compareNum('3 แสน', '3'), 'unit');
+  assert.equal(L.compareNum('2 หมื่นล้าน', '20,000 ล้าน'), 'ok');
+  assert.equal(L.compareNum('5 แสน', '500,000'), 'ok');
+  assert.equal(L.compareNum('1.5bn', '1.5 พันล้านบาท'), 'ok');
+  assert.equal(L.compareNum('1 ล้านล้าน', '1 trillion'), 'ok');
+  assert.equal(L.compareNum('1 ล้านล้าน', '1 ล้าน'), 'unit');
+  assert.equal(L.compareNum('1,200', '1.2K'), 'ok');
+  assert.equal(L.compareNum('2.2M', '2.2MM'), 'ok');
+  assert.equal(L.compareNum('๒.๒ ล้าน', '2.2 ล้าน'), 'ok');
+  assert.equal(L.parseNum('5 ร้อยละ').scale, 1);
+});
+test('compareNum: signs, bare decimals and percent', () => {
+  assert.equal(L.compareNum('-2.2M', '(2.2M)'), 'ok');
+  assert.equal(L.compareNum('2.2M', '(2.2M)'), 'bad');
+  assert.equal(L.compareNum('2.2', '-฿2.2'), 'bad');
+  assert.equal(L.compareNum('-2.2', '-฿2.2'), 'ok');
+  assert.equal(L.compareNum('EV (2.2M)', '2.2M'), 'ok');
+  assert.equal(L.compareNum('.5M', '5M'), 'bad');
+  assert.equal(L.compareNum('0.5M', '.5M'), 'ok');
+  assert.equal(L.compareNum('45%', '0.45'), 'unit');
+  assert.equal(L.compareNum('45%', '46'), 'bad');
+  assert.equal(L.compareNum('0', '0.0'), 'ok');
+  assert.equal(L.compareNum('0', '5'), 'bad');
+});
+test('compareNum uses the unit field without hiding real mismatches', () => {
+  assert.equal(L.compareNum('26.4', '26.4 ล้าน', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('26.4', '26,400,000', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('26.4', '26.4', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('11.4', '11.4%', '%'), 'ok');
+  assert.equal(L.compareNum('26.4', '26.4 พันล้าน', 'ล้านบาท'), 'unit');
+  assert.equal(L.compareNum('26.4', '27 ล้าน', 'ล้านบาท'), 'bad');
+  assert.equal(L.compareNum('26.4', '26.4M', 'เท่า'), 'unit');
+  assert.equal(L.numSummary([{ value: '26.4', unit: 'ล้านบาท', uses: [{ shown: '26.4 ล้าน' }] }]).warn, 0);
+});
+test('sumCheck reads thousands commas and multipliers', () => {
+  assert.deepEqual(L.sumCheck('1,200, 800', '2,000').values, [1200, 800]);
+  assert.equal(L.sumCheck('1,200, 800', '2,000').ok, true);
+  assert.equal(L.sumCheck('40 ล้าน, 60 ล้าน', '100 ล้าน').ok, true);
+  assert.equal(L.sumCheck('40 ล้าน 60 ล้าน', '100 ล้าน').count, 2);
+  assert.deepEqual(L.sumCheck('40,30,30', '').values, [40, 30, 30]);
+  assert.deepEqual(L.sumCheck('73.3,100', '').values, [73.3, 100]);
+  assert.deepEqual(L.sumCheck('1200,300', '').values, [1200, 300]);
+  assert.deepEqual(L.sumCheck('120 (20)', '').values, [120, -20]);
+  assert.deepEqual(L.sumCheck('60\n40', '').values, [60, 40]);
+});
