@@ -104,6 +104,7 @@
     var rest = s.slice(m.index + m[0].length), n = parseFloat(m[2]);
     return { n: (m[1] || paren) && n ? -n : n, scale: scaleOf(rest), pct: /^\s*(%|เปอร์เซ็นต์)/.test(rest) };
   }
+  var FLOAT = 1e-14;   // only floating-point noise; a real difference of a few baht in a trillion is not "ok"
   function near(x, y, tol) { return Math.abs(x - y) <= Math.abs(x) * tol; }
   /* status of one appearance against the canonical value:
      ok | round (within 0.5%) | unit (same digits, different scale) | bad | empty (cannot read)
@@ -111,20 +112,17 @@
   function compareNum(canon, shown, unit) {
     var a = parseNum(canon), b = parseNum(shown);
     if (!a || !b) return 'empty';
-    var st = compareParsed(a, b);
-    if (st !== 'ok' && unit && a.scale === 1 && !a.pct) {
-      var u = parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim());
-      if (u.scale !== 1 || u.pct) {
-        var st2 = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
-        if (st2 === 'ok' || (st2 === 'round' && st === 'bad')) return st2;
-      }
-    }
-    return st;
+    var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
+    if (!u || (u.scale === 1 && !u.pct)) return compareParsed(a, b);
+    var full = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
+    if (b.scale !== 1 || b.pct || full === 'ok') return full;   // the slide states its own multiplier: it must fit the model's unit
+    var bare = compareParsed(a, b);                             // bare digits on the slide: same unit as the model, or written out in full
+    return bare === 'bad' ? full : bare;
   }
   function compareParsed(a, b) {
     var av = a.n * a.scale, bv = b.n * b.scale;
-    if (a.pct !== b.pct) return near(av, bv, 0.005) || near(av, a.pct ? bv * 100 : bv / 100, 1e-9) ? 'unit' : 'bad';
-    if (near(av, bv, 1e-9)) return 'ok';
+    if (a.pct !== b.pct) return near(av, bv, 0.005) || near(av, a.pct ? bv * 100 : bv / 100, FLOAT) ? 'unit' : 'bad';
+    if (near(av, bv, FLOAT)) return 'ok';
     if (a.n === b.n) return 'unit';
     return near(av, bv, 0.005) ? 'round' : 'bad';
   }
@@ -143,7 +141,7 @@
   /* "1,200, 800" -> ["1200","800"] ; "40 ล้าน 60 ล้าน" -> two parts. A comma inside a thousands group is not a separator */
   function splitParts(text) {
     return thaiDigits(text || '').replace(/(^|[^\d.,])(\d{1,3}(?:,\d{3})+)(?!\d|,\d)/g, function (_, pre, n) { return pre + n.replace(/,/g, ''); })
-      .split(/[,;\n]+|\s+(?=[(\-−฿$€£]*\.?\d)/);
+      .split(/[,;\n]+|\s+(?=[(+\-−฿$€£]*\.?\d)/);
   }
   /* parts must add up to total (default 100) */
   function sumCheck(partsText, totalText) {
@@ -151,9 +149,9 @@
     var t = totalText === '' || totalText === undefined ? { n: 100, scale: 1 } : parseNum(totalText);
     if (!parts.length || !t) return null;
     var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };
-    var values = parts.map(function (p) { return r6(p.n * p.scale); });
+    var values = parts.map(function (p) { return p.n * p.scale; });
     var sum = r6(values.reduce(function (a, v) { return a + v; }, 0)), tot = r6(t.n * t.scale);
-    return { sum: sum, total: tot, diff: r6(sum - tot), ok: Math.abs(sum - tot) < 1e-9, count: parts.length, values: values };
+    return { sum: sum, total: tot, diff: r6(sum - tot), ok: Math.abs(sum - tot) < 1e-9, count: parts.length, values: values.map(r6) };
   }
 
   /* ---- requirements ---- */

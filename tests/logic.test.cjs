@@ -136,3 +136,14 @@ test('sumCheck reads thousands commas and multipliers', () => {
   assert.deepEqual(L.sumCheck('120 (20)', '').values, [120, -20]);
   assert.deepEqual(L.sumCheck('60\n40', '').values, [60, 40]);
 });
+test('number check: review findings stay fixed', () => {
+  assert.equal(L.compareNum('1000', '1K', 'ล้านบาท'), 'bad');
+  assert.equal(L.compareNum('1000', '1 พันล้าน', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('1000', '1000', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('45', '45 ล้าน', '%'), 'unit');
+  assert.equal(L.compareNum('1 trillion', '1000000000500'), 'round');
+  assert.equal(L.compareNum('2.3 ล้าน', '2,300,000'), 'ok');
+  assert.equal(L.compareNum('1.1 พันล้าน', '1,100 ล้าน'), 'ok');
+  assert.equal(L.sumCheck('60 +40', '100').ok, true);
+  assert.equal(L.sumCheck('0.3333334 0.3333334 0.3333332', '1').ok, true);
+});
