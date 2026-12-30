@@ -89,3 +89,111 @@ test('backupDue only when there is data and it is stale', () => {
   s.meta.lastExport = Date.now() - 5 * 86400000; s.meta.updated = Date.now(); assert.equal(L.backupDue(s), true);
   s.meta.updated = s.meta.lastExport - 1; assert.equal(L.backupDue(s), false);
 });
+test('compareNum: Thai multipliers are not mixed up', () => {
+  assert.equal(L.compareNum('3 แสนล้าน', '3 ล้าน'), 'unit');
+  assert.equal(L.compareNum('3 แสน', '3'), 'unit');
+  assert.equal(L.compareNum('2 หมื่นล้าน', '20,000 ล้าน'), 'ok');
+  assert.equal(L.compareNum('5 แสน', '500,000'), 'ok');
+  assert.equal(L.compareNum('1.5bn', '1.5 พันล้านบาท'), 'ok');
+  assert.equal(L.compareNum('1 ล้านล้าน', '1 trillion'), 'ok');
+  assert.equal(L.compareNum('1 ล้านล้าน', '1 ล้าน'), 'unit');
+  assert.equal(L.compareNum('1,200', '1.2K'), 'ok');
+  assert.equal(L.compareNum('2.2M', '2.2MM'), 'ok');
+  assert.equal(L.compareNum('๒.๒ ล้าน', '2.2 ล้าน'), 'ok');
+  assert.equal(L.parseNum('5 ร้อยละ').scale, 1);
+});
+test('compareNum: signs, bare decimals and percent', () => {
+  assert.equal(L.compareNum('-2.2M', '(2.2M)'), 'ok');
+  assert.equal(L.compareNum('2.2M', '(2.2M)'), 'bad');
+  assert.equal(L.compareNum('2.2', '-฿2.2'), 'bad');
+  assert.equal(L.compareNum('-2.2', '-฿2.2'), 'ok');
+  assert.equal(L.compareNum('EV (2.2M)', '2.2M'), 'ok');
+  assert.equal(L.compareNum('.5M', '5M'), 'bad');
+  assert.equal(L.compareNum('0.5M', '.5M'), 'ok');
+  assert.equal(L.compareNum('45%', '0.45'), 'unit');
+  assert.equal(L.compareNum('45%', '46'), 'bad');
+  assert.equal(L.compareNum('0', '0.0'), 'ok');
+  assert.equal(L.compareNum('0', '5'), 'bad');
+});
+test('compareNum uses the unit field without hiding real mismatches', () => {
+  assert.equal(L.compareNum('26.4', '26.4 ล้าน', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('26.4', '26,400,000', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('26.4', '26.4', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('11.4', '11.4%', '%'), 'ok');
+  assert.equal(L.compareNum('26.4', '26.4 พันล้าน', 'ล้านบาท'), 'unit');
+  assert.equal(L.compareNum('26.4', '27 ล้าน', 'ล้านบาท'), 'bad');
+  assert.equal(L.compareNum('26.4', '26.4M', 'เท่า'), 'unit');
+  assert.equal(L.numSummary([{ value: '26.4', unit: 'ล้านบาท', uses: [{ shown: '26.4 ล้าน' }] }]).warn, 0);
+});
+test('sumCheck reads thousands commas and multipliers', () => {
+  assert.deepEqual(L.sumCheck('1,200, 800', '2,000').values, [1200, 800]);
+  assert.equal(L.sumCheck('1,200, 800', '2,000').ok, true);
+  assert.equal(L.sumCheck('40 ล้าน, 60 ล้าน', '100 ล้าน').ok, true);
+  assert.equal(L.sumCheck('40 ล้าน 60 ล้าน', '100 ล้าน').count, 2);
+  assert.deepEqual(L.sumCheck('40,30,30', '').values, [40, 30, 30]);
+  assert.deepEqual(L.sumCheck('73.3,100', '').values, [73.3, 100]);
+  assert.deepEqual(L.sumCheck('1200,300', '').values, [1200, 300]);
+  assert.deepEqual(L.sumCheck('120 (20)', '').values, [120, -20]);
+  assert.deepEqual(L.sumCheck('60\n40', '').values, [60, 40]);
+});
+test('number check: review findings stay fixed', () => {
+  assert.equal(L.compareNum('1000', '1K', 'ล้านบาท'), 'bad');
+  assert.equal(L.compareNum('1000', '1 พันล้าน', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('1000', '1000', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('45', '45 ล้าน', '%'), 'unit');
+  assert.equal(L.compareNum('1 trillion', '1000000000500'), 'round');
+  assert.equal(L.compareNum('2.3 ล้าน', '2,300,000'), 'ok');
+  assert.equal(L.compareNum('1.1 พันล้าน', '1,100 ล้าน'), 'ok');
+  assert.equal(L.sumCheck('60 +40', '100').ok, true);
+  assert.equal(L.sumCheck('0.3333334 0.3333334 0.3333332', '1').ok, true);
+});
+test('sumCheck: written negatives and trillion-scale sums', () => {
+  assert.equal(L.sumCheck('120 ( 20 )', '100').ok, true);
+  assert.equal(L.sumCheck('120 –20', '100').ok, true);
+  assert.equal(L.sumCheck('120 -฿ 20', '100').ok, true);
+  assert.equal(L.sumCheck('120฿ 40฿', '160').ok, true);
+  assert.equal(L.sumCheck('- 20\n- 80', '').ok, true);
+  assert.deepEqual([L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').ok, L.sumCheck('0.17 trillion 0.1 trillion', '0.27 trillion').diff], [true, 0]);
+  assert.equal(L.sumCheck('0.17 trillion 0.1 trillion', '270,000,000,001').ok, false);
+});
+test('sumCheck finds amounts however they are separated', () => {
+  const v = t => L.sumCheck(t, '').values;
+  assert.deepEqual(v('1,200.50,2,300.50'), [1200.5, 2300.5]);
+  assert.deepEqual(v('120 - ฿20'), [120, -20]);
+  assert.deepEqual(v('USD40 USD60'), [40, 60]);
+  assert.deepEqual(v('10-20'), [10, 20]);
+  assert.deepEqual(v('๑,๒๐๐ ๘๐๐'), [1200, 800]);
+  assert.deepEqual(v('A 40% / B 60%'), [40, 60]);
+  assert.deepEqual(v('A 40% B 60%'), [40, 60]);
+  assert.deepEqual(v('A 40 / B 60'), [40, 60]);
+  assert.deepEqual(v('A 40 B 60'), [40, 60]);
+  assert.deepEqual(v('40 M 60 M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M, 60'), [40e6, 60]);
+  assert.deepEqual(v('40M 60M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M 60M'), [40e6, 60e6]);
+  assert.deepEqual(v('40 M 60K 5'), [40e6, 60e3, 5]);
+  assert.deepEqual(v('A 40 B 50 K 60'), [40, 50, 60]);
+  assert.deepEqual(v('A 40 M B 60 M'), [40e6, 60e6]);
+  assert.deepEqual(v('A 30 C 30 B 40'), [30, 30, 40]);
+  assert.deepEqual(v('A: 40 B: 60'), [40, 60]);
+  assert.deepEqual(v('ตลาด: 40 ล้าน คน: 60 ล้าน'), [40e6, 60e6]);
+  assert.equal(L.compareNum('2', 'USD 2', 'USD million'), 'unit');
+  assert.equal(L.sumCheck('40 60', '100.0000004').ok, false);
+  assert.ok(Math.abs(L.sumCheck('40 60', '100.0000004').diff + 4e-7) < 1e-12);
+  assert.equal(L.compareNum('2', '฿2', 'ล้านบาท'), 'unit');
+  assert.equal(L.compareNum('2', '฿2M', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('2', '2 บาท', 'ล้านบาท'), 'unit');
+  assert.equal(L.compareNum('2', '2 ล้านบาท', 'ล้านบาท'), 'ok');
+  assert.equal(L.compareNum('2', '2 บาท', 'บาท'), 'ok');
+  assert.deepEqual(v('1M-2M'), [1e6, 2e6]);
+  assert.deepEqual(v('120,-20'), [120, -20]);
+  assert.deepEqual(v('120 USD-20'), [120, -20]);
+  assert.deepEqual(v('USD-20 120'), [-20, 120]);
+  assert.deepEqual(v('(1.5M), 2M; .5M'), [-1500000, 2000000, 500000]);
+});
+test('sumCheck: any list of amounts reads back the same with every separator', () => {
+  const lists = [[1200, 800], [40, 30, 30], [1234567, 89, 5.25], [0.5, 1000, 999]];
+  for (const l of lists) for (const sep of [' ', ', ', '; ', '\n', ' + ', ' | '])
+    for (const w of [x => String(x), x => x.toLocaleString('en-US'), x => '฿' + x.toLocaleString('en-US'), x => x + ' บาท'])
+      assert.deepEqual(L.sumCheck(l.map(w).join(sep), '').values, l, JSON.stringify(l.map(w).join(sep)));
+});

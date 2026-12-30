@@ -82,33 +82,50 @@
   }
 
   /* ---- numbers ---- */
-  var SCALES = [
-    [/พันล้าน|billion|bn\b|\bb\b/i, 1e9],
-    [/ล้าน|million|mn\b|\bm\b/i, 1e6],
-    [/พัน|thousand|\bk\b/i, 1e3]
-  ];
-  /* parseNum("2.2M") -> {n:2.2, scale:1e6, pct:false} ; null when no number */
+  /* multiplier word near the number; longest first, so "แสนล้าน" is never read as "ล้าน" */
+  var SCALE_RE = /(ร้อย(?!ละ)|พัน|หมื่น|แสน)?((?:ล้าน)+)|(ร้อย(?!ละ)|พัน|หมื่น|แสน)|(trillion|tn\b)|(billion|bn\b|\bb\b)|(million|mil\b|mn\b|\bmm\b|\bm\b)|(thousand|\bk\b)/i;
+  var TH = { 'ร้อย': 1e2, 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5 };
+  function thaiDigits(s) { return String(s).replace(/[๐-๙]/g, function (c) { return c.charCodeAt(0) - 0x0E50; }); }
+  function scaleOf(rest) {
+    if (/^\s*%/.test(rest)) return 1;                                // "40% B 60%": B is a label, not billion
+    var m = SCALE_RE.exec(rest.trim().slice(0, 24).split(/\d/)[0]);   // stop at the next number
+    if (!m || m.index >= 10) return 1;
+    if (m[2]) return (TH[m[1]] || 1) * Math.pow(1e6, m[2].length / 'ล้าน'.length);
+    if (m[3]) return TH[m[3]];
+    return m[4] ? 1e12 : m[5] ? 1e9 : m[6] ? 1e6 : 1e3;
+  }
+  /* parseNum("2.2M") -> {n:2.2, scale:1e6, pct:false} ; null when no number.
+     Reads Thai digits, ".5", "-฿2" and accounting negatives: "(2.2M)" = -2.2M */
   function parseNum(str) {
     if (str === null || str === undefined) return null;
-    var s = String(str).replace(/,/g, '').replace(/−/g, '-');
-    var m = /(-?\d+(?:\.\d+)?)/.exec(s);
+    var s = thaiDigits(str).replace(/,/g, '').replace(/[−–]/g, '-').trim();
+    var paren = /^\([^()]*\)$/.test(s) && /^\(\s*[฿$€£]?\s*\.?\d/.test(s);
+    var m = /(-\s*[฿$€£]\s*|-)?(\d+(?:\.\d+)?|\.\d+)/.exec(s);
     if (!m) return null;
-    var rest = s.slice(m.index + m[0].length, m.index + m[0].length + 14);
-    var scale = 1;
-    for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0].test(rest.trim().slice(0, 10))) { scale = SCALES[i][1]; break; }
-    return { n: parseFloat(m[1]), scale: scale, pct: /^\s*(%|เปอร์เซ็นต์)/.test(rest) };
+    var rest = s.slice(m.index + m[0].length), n = parseFloat(m[2]);
+    return { n: (m[1] || paren) && n ? -n : n, scale: scaleOf(rest), pct: /^\s*(%|เปอร์เซ็นต์)/.test(rest) };
   }
+  var FLOAT = 1e-14;   // only floating-point noise; a real difference of a few baht in a trillion is not "ok"
+  function near(x, y, tol) { return Math.abs(x - y) <= Math.abs(x) * tol; }
   /* status of one appearance against the canonical value:
-     ok | round (within 0.5%) | unit (same digits, different scale) | bad | empty (cannot read) */
-  function compareNum(canon, shown) {
+     ok | round (within 0.5%) | unit (same digits, different scale) | bad | empty (cannot read)
+     unit (optional) = the model's own unit field: 26.4 + "ล้านบาท" also matches "26.4 ล้าน" and "26,400,000" */
+  function compareNum(canon, shown, unit) {
     var a = parseNum(canon), b = parseNum(shown);
     if (!a || !b) return 'empty';
-    if (a.pct !== b.pct && (a.pct || b.pct) && a.n === b.n) return 'unit';
-    if (a.n === b.n && a.scale === b.scale) return 'ok';
-    if (a.n === b.n && a.scale !== b.scale) return 'unit';
+    var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
+    if (!u || (u.scale === 1 && !u.pct)) return compareParsed(a, b);
+    var full = compareParsed({ n: a.n, scale: u.scale, pct: u.pct }, b);
+    if (b.scale !== 1 || b.pct || full === 'ok' || /[฿$€£]|บาท|baht|thb|usd|eur|gbp/i.test(thaiDigits(shown))) return full;   // the slide states its own unit ("2 บาท", "฿2"): it must fit the model's
+    var bare = compareParsed(a, b);                             // bare digits on the slide: same unit as the model, or written out in full
+    return bare === 'bad' ? full : bare;
+  }
+  function compareParsed(a, b) {
     var av = a.n * a.scale, bv = b.n * b.scale;
-    if (av !== 0 && Math.abs(av - bv) / Math.abs(av) <= 0.005) return 'round';
-    return 'bad';
+    if (a.pct !== b.pct) return a.n === b.n || near(av, bv, 0.005) || near(av, a.pct ? bv * 100 : bv / 100, FLOAT) ? 'unit' : 'bad';
+    if (near(av, bv, FLOAT)) return 'ok';
+    if (a.n === b.n) return 'unit';
+    return near(av, bv, 0.005) ? 'round' : 'bad';
   }
   function numSummary(nums) {
     var bad = 0, warn = 0, unused = 0, uses = 0;
@@ -116,21 +133,42 @@
       if (!n.uses || !n.uses.length) unused++;
       (n.uses || []).forEach(function (u) {
         uses++;
-        var st = compareNum(n.value, u.shown);
+        var st = compareNum(n.value, u.shown, n.unit);
         if (st === 'bad') bad++; else if (st === 'round' || st === 'unit' || st === 'empty') warn++;
       });
     });
     return { bad: bad, warn: warn, unused: unused, uses: uses, total: nums.length };
   }
+  /* find each amount instead of guessing separators: "1,200, 800" -> [1200, 800] ; "40 ล้าน 60 ล้าน" -> two amounts ;
+     "USD40 (20) - ฿5" -> [40, -20, -5]. Digits grouped as 1,200 are one number */
+  var LONE = /^\s+[kmb]\s*$/i;
+  function amounts(text) {
+    var s = thaiDigits(text || '').replace(/[−–]/g, '-').replace(/[A-Za-zก-๙]+\s*:/g, ', '), out = [], hits = [], labelled = false, m;
+    var re = /(\(\s*[฿$€£]?\s*|-\s*[฿$€£]\s*|-)?(\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)/g;
+    while ((m = re.exec(s))) hits.push({ at: m.index, end: re.lastIndex, pre: m[1] || '', n: parseFloat(m[2].replace(/,/g, '')) });
+    hits.forEach(function (h, i) {
+      var last = i === hits.length - 1, raw = s.slice(h.end, last ? s.length : hits[i + 1].at), rest = raw.split(/[,;\n|\/+=]/)[0];
+      /* a hyphen glued to the amount before it is a range ("10-20", "1M-2M"), not a minus */
+      var range = i > 0 && /^[^\s,;|\/+=]*$/.test(s.slice(hits[i - 1].end, h.at));
+      var neg = h.pre.charAt(0) === '(' ? /^[^()]*\)/.test(rest) : h.pre !== '' && !range;
+      /* "A 40 B 60": the list opens with a label, so B names the next amount; in "40 B 60 M" B is billion */
+      if (!i) labelled = /(^|\s)[A-Za-z]\s+$/.test(s.slice(0, h.at));
+      var label = labelled && !last && raw === rest && LONE.test(rest);
+      out.push((neg ? -h.n : h.n) * (label ? 1 : scaleOf(rest)));
+    });
+    return out;
+  }
   /* parts must add up to total (default 100) */
   function sumCheck(partsText, totalText) {
-    var parts = String(partsText || '').split(/[\s,;]+/).map(function (p) { return parseNum(p); }).filter(Boolean);
+    var values = amounts(partsText);
     var t = totalText === '' || totalText === undefined ? { n: 100, scale: 1 } : parseNum(totalText);
-    if (!parts.length || !t) return null;
-    var sum = parts.reduce(function (a, p) { return a + p.n * p.scale; }, 0);
-    var tot = t.n * t.scale;
-    sum = Math.round(sum * 1e6) / 1e6;
-    return { sum: sum, total: tot, diff: Math.round((sum - tot) * 1e6) / 1e6, ok: Math.abs(sum - tot) < 1e-9, count: parts.length };
+    if (!values.length || !t) return null;
+    var tidy = function (x, digits) { return +x.toPrecision(digits || 15); };   // drops 0.30000000000000004 but never hides a real difference
+    var sum = values.reduce(function (a, v) { return a + v; }, 0), tot = t.n * t.scale;
+    var size = values.reduce(function (a, v) { return a + Math.abs(v); }, 0);
+    var ok = Math.abs(sum - tot) <= Math.max(1e-9, size * FLOAT);   // big sums carry floating-point noise
+    if (ok) sum = tot;
+    return { sum: tidy(sum), total: tidy(tot), diff: tidy(tidy(sum) - tidy(tot), 9), ok: ok, count: values.length, values: values.map(function (x) { return tidy(x); }) };
   }
 
   /* ---- requirements ---- */
