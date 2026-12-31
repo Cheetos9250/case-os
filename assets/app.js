@@ -1,10 +1,10 @@
-/* case os — app. Everything stays in this browser (localStorage). No server, no account. */
+/* case os — app. Everything stays in this browser (localStorage). Only a Q&A card you send to AI yourself leaves it (ai.js). */
 (function () {
   'use strict';
   var L = window.CaseLogic, D = window.CaseData;
   var KEY = 'caseos.v1', THEME = 'caseos.theme';
   var S, storageOk = true, storageErr = '', locked = false;
-  var ui = { reqFilter: 'all', reqType: '', reqQ: '', numView: 'num', qaFilter: '', qaTag: '', libQ: '', libTag: '', open: {}, drill: null, sum: { parts: '', total: '' }, imp: null, shut: {}, draft: {} };
+  var ui = { reqFilter: 'all', reqType: '', reqQ: '', numView: 'num', qaFilter: '', qaTag: '', libQ: '', libTag: '', open: {}, drill: null, sum: { parts: '', total: '' }, imp: null, shut: {}, draft: {}, judge: {} };
   /* half-typed "add" boxes survive re-render, tab change and reload (this browser tab only) */
   var DRAFT = 'caseos.draft', DRAFT_IDS = ['reqPaste', 'reqPasteType', 'nLabel', 'nVal', 'nUnit', 'nSrc', 'qaNew', 'qaNewTag', 'preNew'];
   try { ui.draft = JSON.parse(sessionStorage.getItem(DRAFT)) || {}; } catch (e) {}
@@ -287,8 +287,24 @@
           '<label class="f"><span>เจ้าของ</span><select ' + field('qa', q.id, 'owner') + '>' + opt(owners(), q.owner, '— เลือก —') + '</select></label>' +
           '<label class="f"><span>หมวด</span><select ' + field('qa', q.id, 'tag') + '>' + opt(D.QA_TAGS, q.tag) + '</select></label>' +
           '<label class="f"><span>สถานะ</span><select ' + field('qa', q.id, 'status') + '>' + opt(QA_ST, q.status) + '</select></label></div>' +
-          '<div class="row"><button class="x" data-act="del" data-ent="qa" data-id="' + esc(q.id) + '">ลบ</button></div></article>';
+          '<div class="row">' + (window.CaseAI && CaseAI.ready() ? '<button class="btn ghost" data-act="judge" data-id="' + esc(q.id) + '"' + (ui.judge[q.id] === 'wait' ? ' disabled' : '') + '>ซ้อมกับ AI</button>' : '') +
+          '<button class="x" data-act="del" data-ent="qa" data-id="' + esc(q.id) + '">ลบ</button></div><div data-judge="' + esc(q.id) + '" role="status">' + judgeHtml(q.id) + '</div></article>';
       }).join('') || '<p class="empty">ไม่มีคำถามตามตัวกรอง</p>');
+  }
+
+  /* AI answers live in memory only: never saved, never in the backup */
+  function judgeHtml(id) {
+    var j = ui.judge[id];
+    if (!j) return '';
+    if (j === 'wait') return '<p class="mut">กำลังคิดคำถาม… อาจใช้เวลาถึง 1 นาที</p>';
+    if (j.error) return '<p class="mut">' + esc(j.error) + '</p>';
+    return '<div class="card inner"><b>กรรมการอาจถามต่อ</b><ul>' + j.followups.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul><p>' + esc(j.tip) + '</p><p class="mut sm">AI แต่งขึ้น อาจผิดได้ ตรวจกับข้อมูลจริงก่อนใช้</p></div>';
+  }
+  function judgeShow(id, v) {
+    ui.judge[id] = v;
+    var box = $('[data-judge="' + id + '"]'), b = $('[data-act="judge"][data-id="' + id + '"]');
+    if (box) box.innerHTML = judgeHtml(id);
+    if (b) b.disabled = v === 'wait';
   }
 
   /* ----- pre-submit ----- */
@@ -504,6 +520,12 @@
         var q = $('#qaNew').value.trim(); if (!q) { toast('พิมพ์คำถามก่อน'); break; }
         S.qa.push(newQA(q, $('#qaNewTag').value)); save(); ui.qaFilter = ui.qaTag = ''; dropDraft(['qaNew']); render(false); toast('เพิ่มคำถามแล้ว'); break; }
       case 'qaseed': D.QA_SEED.forEach(function (s) { S.qa.push(newQA(s[0], s[1])); }); save(); render(false); toast('เพิ่มคำถามตัวอย่างแล้ว (จาก case-workflow ข้อ 11.1)'); break;
+      case 'judge': {
+        flush(); var jq = find(S.qa, id); if (!jq || ui.judge[id] === 'wait') break;
+        if (!jq.q.trim()) { toast('พิมพ์คำถามก่อน'); break; }
+        judgeShow(id, 'wait');
+        CaseAI.judge(jq).then(function (r) { judgeShow(id, r); }, function (err) { judgeShow(id, { error: err instanceof TypeError || err.name === 'TimeoutError' ? 'ติดต่อ AI ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่' : err.message }); });
+        break; }
       case 'drill': {
         if (!S.qa.length) break;
         var pool = S.qa.filter(function (x) { return !ui.drill || x.id !== ui.drill.id; }); if (!pool.length) pool = S.qa;
