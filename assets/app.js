@@ -192,7 +192,7 @@
     var sched = L.phaseSchedule(d.release, d.submit), cur = L.currentPhase(sched);
     var dates = D.DATE_LABELS.map(function (x) {
       var value = d[x[0]], invalid = !!value && !L.parseDate(value), cd = cdText(value);
-      return '<div class="drow"><label class="f"><span>' + esc(x[1]) + '</span><input type="text" inputmode="numeric" placeholder="YYYY-MM-DD" data-date="' + x[0] + '" data-fk="date|' + x[0] + '" value="' + esc(value) + '"' + (invalid ? ' aria-invalid="true"' : '') + '></label>' +
+      return '<div class="drow"><label class="f"><span>' + esc(x[1]) + '</span><input type="text" placeholder="YYYY-MM-DD" data-date="' + x[0] + '" data-fk="date|' + x[0] + '" value="' + esc(value) + '"' + (invalid ? ' aria-invalid="true"' : '') + '></label>' +
         (invalid ? '<p class="warnline" role="alert">วันที่ไม่ถูกต้อง — ใช้รูปแบบ YYYY-MM-DD และเลือกวันที่ที่มีอยู่จริง</p>' : '') + '<div class="cd">' + cd + '</div><div class="mut sm">' + esc(x[2]) + '</div></div>';
     }).join('');
     var ph = D.PHASES.map(function (p) {

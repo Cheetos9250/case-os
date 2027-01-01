@@ -226,7 +226,7 @@
     var total = Math.round((ds - d0) / DAY) + 1;             // days D0..DS inclusive
     var sum = SEQ.reduce(function (a, x) { return a + x[1]; }, 0);
     var out = {}, acc = 0, cursor = 0;
-    if (total < SEQ.length) {
+    if (total <= SEQ.length + 1) {
       SEQ.forEach(function (x, i) {
         var startIdx = Math.floor(i * total / SEQ.length);
         var endIdx = Math.min(total, Math.max(startIdx + 1, Math.floor((i + 1) * total / SEQ.length)));
