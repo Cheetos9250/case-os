@@ -191,8 +191,9 @@
     var d = S.dates;
     var sched = L.phaseSchedule(d.release, d.submit), cur = L.currentPhase(sched);
     var dates = D.DATE_LABELS.map(function (x) {
-      var cd = cdText(d[x[0]]);
-      return '<div class="drow"><label class="f"><span>' + esc(x[1]) + '</span><input type="date" data-date="' + x[0] + '" data-fk="date|' + x[0] + '" value="' + esc(d[x[0]]) + '"></label><div class="cd">' + cd + '</div><div class="mut sm">' + esc(x[2]) + '</div></div>';
+      var value = d[x[0]], invalid = !!value && !L.parseDate(value), cd = cdText(value);
+      return '<div class="drow"><label class="f"><span>' + esc(x[1]) + '</span><input type="text" placeholder="YYYY-MM-DD" data-date="' + x[0] + '" data-fk="date|' + x[0] + '" value="' + esc(value) + '"' + (invalid ? ' aria-invalid="true"' : '') + '></label>' +
+        (invalid ? '<p class="warnline" role="alert">วันที่ไม่ถูกต้อง — ใช้รูปแบบ YYYY-MM-DD และเลือกวันที่ที่มีอยู่จริง</p>' : '') + '<div class="cd">' + cd + '</div><div class="mut sm">' + esc(x[2]) + '</div></div>';
     }).join('');
     var ph = D.PHASES.map(function (p) {
       var done = 0; p.items.forEach(function (_, i) { if (S.gates['p' + p.id + '_' + i]) done++; });
@@ -443,7 +444,7 @@
   });
   /* reload, close or app switch never fires "change" for the field being typed in */
   var typing = null; /* only a really edited field: a plain focus must not mark the data as changed */
-  main.addEventListener('input', function (e) { if (e.target.matches('[data-ent],[data-team],[data-proj],[data-nu]')) typing = e.target; });
+  main.addEventListener('input', function (e) { if (e.target.matches('[data-ent],[data-team],[data-proj],[data-nu],[data-date]')) typing = e.target; });
   main.addEventListener('change', function () { typing = null; });
   function flush() {
     if (typing && typing.isConnected) typing.dispatchEvent(new Event('change', { bubbles: true }));

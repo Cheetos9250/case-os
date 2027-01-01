@@ -59,6 +59,20 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await p.click('[data-act=tog][data-v=p1]');
   await p.locator('[data-gate]').first().check();
   ok(/ม\.ค\./.test(await p.locator('.ph').nth(1).innerText()), 'phase dates computed when submit date set');
+  for (const width of [1280, 390]) {
+    await p.setViewportSize({ width, height: 844 });
+    await p.fill('[data-date=submit]', '2027-02-31'); await p.locator('[data-date=submit]').blur();
+    await p.waitForSelector('[data-date=submit][aria-invalid="true"]');
+    ok(await p.locator('[data-date=submit]').getAttribute('aria-invalid') === 'true' &&
+      /วันที่ไม่ถูกต้อง/.test(await p.locator('[role=alert]').innerText()), `impossible date has a plain form message at ${width}px`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `invalid date form fits at ${width}px`);
+    await p.fill('[data-date=submit]', '2027-02-05'); await p.locator('[data-date=submit]').blur();
+    await p.waitForFunction(() => {
+      const input = document.querySelector('[data-date=submit]');
+      return input && input.value === '2027-02-05' && !input.hasAttribute('aria-invalid');
+    });
+  }
+  await p.setViewportSize({ width: 820, height: 1180 });
 
   // QA
   await p.goto(base + '#/qa'); await p.click('[data-act=qaseed]');
@@ -128,6 +142,10 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await p.locator('h1').click(); await p.locator('[data-date=submit]').focus();
   for (const c of '03102027') { await p.keyboard.type(c); await p.waitForTimeout(60); }
   ok(await p.inputValue('[data-date=submit]') === '2027-03-10', 'retyping over an existing date is not scrambled');
+  await p.fill('[data-date=submit]', '2027-03-11');
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  ok(JSON.parse(await p.evaluate(() => localStorage.getItem('caseos.v1'))).dates.submit === '2027-03-11',
+    'unblurred date edit is saved on pagehide');
   await p.goto(base + '#/qa'); await p.selectOption('#qaF', 'ready'); await p.fill('#qaNew', 'คำถามใหม่'); await p.press('#qaNew', 'Enter');
   ok(await p.locator('article.qa').count() === 1, 'Enter adds a question and the filter does not hide it');
   await p.goto(base + '#/lib'); await p.fill('#libQ', 'synergy'); await p.locator('.lib .ph-h').first().click();

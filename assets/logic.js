@@ -202,8 +202,10 @@
   function parseDate(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
     if (!m) return null;
-    var d = new Date(+m[1], +m[2] - 1, +m[3]);
-    return isNaN(d) ? null : d;
+    var y = +m[1], month = +m[2] - 1, day = +m[3], d = new Date(0);
+    d.setHours(0, 0, 0, 0);
+    d.setFullYear(y, month, day);
+    return d.getFullYear() === y && d.getMonth() === month && d.getDate() === day ? d : null;
   }
   function today() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
   function daysUntil(dateStr, from) {
@@ -217,13 +219,22 @@
   }
   /* weights of the sequential phases 1,2,3,5,6,7 (phase 4 runs in parallel) */
   var SEQ = [[1, 5], [2, 20], [3, 15], [5, 20], [6, 10], [7, 5]];
-  /* returns {1:{start,end},...} as Date objects, or null when D0/DS missing or DS <= D0 */
+  /* returns {1:{start,end},...} as Date objects, or null when D0/DS missing or DS < D0 */
   function phaseSchedule(d0str, dsstr) {
     var d0 = parseDate(d0str), ds = parseDate(dsstr);
-    if (!d0 || !ds || ds <= d0) return null;
+    if (!d0 || !ds || ds < d0) return null;
     var total = Math.round((ds - d0) / DAY) + 1;             // days D0..DS inclusive
     var sum = SEQ.reduce(function (a, x) { return a + x[1]; }, 0);
     var out = {}, acc = 0, cursor = 0;
+    if (total <= SEQ.length + 1) {
+      SEQ.forEach(function (x, i) {
+        var startIdx = Math.floor(i * total / SEQ.length);
+        var endIdx = Math.min(total, Math.max(startIdx + 1, Math.floor((i + 1) * total / SEQ.length)));
+        out[x[0]] = { start: new Date(+d0 + startIdx * DAY), end: new Date(+d0 + (endIdx - 1) * DAY) };
+      });
+      out[4] = { start: out[3].start, end: out[5].end };
+      return out;
+    }
     SEQ.forEach(function (x, i) {
       acc += x[1];
       var endIdx = i === SEQ.length - 1 ? total : Math.max(cursor + 1, Math.round(acc / sum * total));
