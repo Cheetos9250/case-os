@@ -444,7 +444,7 @@
   });
   /* reload, close or app switch never fires "change" for the field being typed in */
   var typing = null; /* only a really edited field: a plain focus must not mark the data as changed */
-  main.addEventListener('input', function (e) { if (e.target.matches('[data-ent],[data-team],[data-proj],[data-nu]')) typing = e.target; });
+  main.addEventListener('input', function (e) { if (e.target.matches('[data-ent],[data-team],[data-proj],[data-nu],[data-date]')) typing = e.target; });
   main.addEventListener('change', function () { typing = null; });
   function flush() {
     if (typing && typing.isConnected) typing.dispatchEvent(new Event('change', { bubbles: true }));

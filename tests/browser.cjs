@@ -142,6 +142,10 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await p.locator('h1').click(); await p.locator('[data-date=submit]').focus();
   for (const c of '03102027') { await p.keyboard.type(c); await p.waitForTimeout(60); }
   ok(await p.inputValue('[data-date=submit]') === '2027-03-10', 'retyping over an existing date is not scrambled');
+  await p.fill('[data-date=submit]', '2027-03-11');
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  ok(JSON.parse(await p.evaluate(() => localStorage.getItem('caseos.v1'))).dates.submit === '2027-03-11',
+    'unblurred date edit is saved on pagehide');
   await p.goto(base + '#/qa'); await p.selectOption('#qaF', 'ready'); await p.fill('#qaNew', 'คำถามใหม่'); await p.press('#qaNew', 'Enter');
   ok(await p.locator('article.qa').count() === 1, 'Enter adds a question and the filter does not hide it');
   await p.goto(base + '#/lib'); await p.fill('#libQ', 'synergy'); await p.locator('.lib .ph-h').first().click();
