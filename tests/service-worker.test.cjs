@@ -55,3 +55,11 @@ test('offline navigation falls back to the cached app shell', async () => {
   const { response } = await worker.handle('/', { mode: 'navigate' });
   assert.equal(await response.text(), 'offline shell');
 });
+
+test('a failed cache write still returns the network response', async () => {
+  const worker = setup({}, async () => new Response('fresh from network'));
+  worker.cache.put = async () => { throw new Error('QuotaExceededError'); };
+  const { response, wait } = await worker.handle('/assets/app.js');
+  assert.equal(await response.text(), 'fresh from network');
+  await wait;
+});

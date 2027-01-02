@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   const refresh = (async () => {
     const c = await caches.open(CACHE);
     const res = await fetch(req);
-    if (res.ok) await c.put(req, res.clone());
+    if (res.ok) await c.put(req, res.clone()).catch(() => {}); // storage full: still return the network answer
     return res;
   })().catch(() => null);
   e.waitUntil(refresh);
