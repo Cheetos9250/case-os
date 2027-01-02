@@ -105,12 +105,44 @@
     var rest = s.slice(m.index + m[0].length), n = parseFloat(m[2]);
     return { n: (m[1] || paren) && n ? -n : n, scale: scaleOf(rest), pct: /^\s*(%|เปอร์เซ็นต์)/.test(rest) };
   }
+  /* currency stated in a text: THB | USD | EUR | GBP | null. Latin words are read whole ("2MUSD", "USDm"), so "entrepreneur" is not EUR */
+  var CUR = { '฿': 'THB', 'บาท': 'THB', thb: 'THB', baht: 'THB', '$': 'USD', 'ดอลลาร์': 'USD', usd: 'USD', '€': 'EUR', 'ยูโร': 'EUR', eur: 'EUR', '£': 'GBP', 'ปอนด์': 'GBP', gbp: 'GBP' };
+  var CUR_CODE = /^(?:trillion|tn|billion|bn|b|million|mil|mn|mm|m|thousand|k)?(thb|baht|usd|eur|gbp)(?:trillion|tn|billion|bn|b|million|mil|mn|mm|m|thousand|k)?$/;
+  function currencyMarks(s) {
+    var re = /บทบาท|ยูโรโซน|[a-z]*\$|[฿€£]|บาท|ดอลลาร์|ยูโร|ปอนด์|[a-z]+/g, out = [], m;
+    while ((m = re.exec(s))) {
+      var code = CUR_CODE.exec(m[0]), key = code ? code[1] : m[0].slice(-1) === '$' ? '$' : m[0];
+      if (Object.prototype.hasOwnProperty.call(CUR, key)) out.push({ cur: CUR[key], at: m.index, end: re.lastIndex });
+    }
+    return out;
+  }
+  /* the currency that belongs to the first number (the one parseNum reads): right before it, else after it, else anywhere earlier.
+     In "2M ($0.06M)" the $ belongs to the second amount, so the 2M has no stated currency */
+  function currencyOf(text) {
+    var s = thaiDigits(text || '').toLowerCase().replace(/(\d),(?=\d)/g, '$1'), m = /\d+(?:\.\d+)?|\.\d+/.exec(s);
+    if (!m) return (currencyMarks(s)[0] || { cur: null }).cur;
+    var head = s.slice(0, m.index), before = currencyMarks(head).pop();
+    if (before && /^[\s(:+~≈−–-]*$/.test(head.slice(before.end))) return before.cur;
+    var rest = s.slice(m.index + m[0].length), next = rest.search(/\.?\d/);
+    if (next >= 0) rest = rest.slice(0, next);
+    var after = currencyMarks(rest), last = after[after.length - 1];
+    if (next >= 0 && last) {
+      var gap = rest.slice(last.end);
+      if (gap === '' || (/^\s*[-−–+(]?\s*$/.test(gap) && /[(\[\/=,;|:~≈→]\s*$/.test(rest.slice(0, last.at)))) after.pop();
+    }
+    return (after[0] || before || { cur: null }).cur;
+  }
   var FLOAT = 1e-14;   // only floating-point noise; a real difference of a few baht in a trillion is not "ok"
   function near(x, y, tol) { return Math.abs(x - y) <= Math.abs(x) * tol; }
   /* status of one appearance against the canonical value:
-     ok | round (within 0.5%) | unit (same digits, different scale) | bad | empty (cannot read)
+     ok | round (within 0.5%) | unit (same digits, different scale; or same amount, different currency) | bad | empty (cannot read)
      unit (optional) = the model's own unit field: 26.4 + "ล้านบาท" also matches "26.4 ล้าน" and "26,400,000" */
   function compareNum(canon, shown, unit) {
+    var st = compareAmount(canon, shown, unit), cur = currencyOf(shown);
+    if ((st !== 'ok' && st !== 'round') || !cur) return st;
+    return [currencyOf(canon), currencyOf(unit)].some(function (c) { return c && c !== cur; }) ? 'unit' : st;   // 2 ล้านบาท is not 2M USD
+  }
+  function compareAmount(canon, shown, unit) {
     var a = parseNum(canon), b = parseNum(shown);
     if (!a || !b) return 'empty';
     var u = unit && a.scale === 1 && !a.pct ? parseNum('1 ' + String(unit).replace(/[\d๐-๙]/g, ' ').trim()) : null;
