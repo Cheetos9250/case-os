@@ -39,6 +39,8 @@ test('words that only contain a currency name do not state one', () => {
   for (const w of ['entrepreneur', 'Europe', 'eurozone', 'constructor']) assert.equal(L.compareNum('2 บาท', '2 ' + w), 'ok', w);
   assert.equal(L.compareNum('2 USD', '2 บทบาท'), 'ok');
   assert.equal(L.compareNum('2 USD', '2 ยูโรโซน'), 'ok');
+  assert.equal(L.compareNum('2 บาท', '2 เหรียญบาท'), 'ok');
+  assert.equal(L.compareNum('2 บาท', '2 เหรียญทอง'), 'ok');
 });
 test('the currency is the one that belongs to the compared number', () => {
   const c = s => L.compareNum('2', s, 'ล้านบาท');
