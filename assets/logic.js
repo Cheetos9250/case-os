@@ -106,10 +106,10 @@
     return { n: (m[1] || paren) && n ? -n : n, scale: scaleOf(rest), pct: /^\s*(%|เปอร์เซ็นต์)/.test(rest) };
   }
   /* currency stated in a text: THB | USD | EUR | GBP | null. Latin words are read whole ("2MUSD", "USDm"), so "entrepreneur" is not EUR */
-  var CUR = { '฿': 'THB', 'บาท': 'THB', thb: 'THB', baht: 'THB', '$': 'USD', 'ดอลลาร์': 'USD', usd: 'USD', '€': 'EUR', 'ยูโร': 'EUR', eur: 'EUR', '£': 'GBP', 'ปอนด์': 'GBP', gbp: 'GBP' };
+  var CUR = { '฿': 'THB', 'บาท': 'THB', thb: 'THB', baht: 'THB', '$': 'USD', 'ดอลลาร์': 'USD', 'เหรียญ': 'USD', usd: 'USD', dollar: 'USD', dollars: 'USD', '€': 'EUR', 'ยูโร': 'EUR', eur: 'EUR', euro: 'EUR', euros: 'EUR', '£': 'GBP', 'ปอนด์': 'GBP', gbp: 'GBP', pound: 'GBP', pounds: 'GBP' };
   var CUR_CODE = /^(?:trillion|tn|billion|bn|b|million|mil|mn|mm|m|thousand|k)?(thb|baht|usd|eur|gbp)(?:trillion|tn|billion|bn|b|million|mil|mn|mm|m|thousand|k)?$/;
   function currencyMarks(s) {
-    var re = /บทบาท|ยูโรโซน|[a-z]*\$|[฿€£]|บาท|ดอลลาร์|ยูโร|ปอนด์|[a-z]+/g, out = [], m;
+    var re = /บทบาท|ยูโรโซน|[a-z]*\$|[฿€£]|บาท|ดอลลาร์|เหรียญ|ยูโร|ปอนด์|[a-z]+/g, out = [], m;
     while ((m = re.exec(s))) {
       var code = CUR_CODE.exec(m[0]), key = code ? code[1] : m[0].slice(-1) === '$' ? '$' : m[0];
       if (Object.prototype.hasOwnProperty.call(CUR, key)) out.push({ cur: CUR[key], at: m.index, end: re.lastIndex });

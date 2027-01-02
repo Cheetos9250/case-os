@@ -3,9 +3,9 @@ const L = require('../assets/logic.js');
 
 const NAMES = {
   THB: ['บาท', '฿', 'THB', 'baht', 'thb', 'Baht'],
-  USD: ['ดอลลาร์', '$', 'US$', 'USD', 'usd', 'us$'],
-  EUR: ['ยูโร', '€', 'EUR', 'eur'],
-  GBP: ['ปอนด์', '£', 'GBP', 'gbp']
+  USD: ['ดอลลาร์', '$', 'US$', 'USD', 'usd', 'us$', 'เหรียญ', 'dollar', 'US dollars'],
+  EUR: ['ยูโร', '€', 'EUR', 'eur', 'euro', 'Euros'],
+  GBP: ['ปอนด์', '£', 'GBP', 'gbp', 'pound', 'pounds']
 };
 test('every currency name: same currency is ok, another is flagged, in the value, the unit and on the slide', () => {
   for (const a in NAMES) for (const b in NAMES) for (const x of NAMES[a]) for (const y of NAMES[b]) {
@@ -36,7 +36,7 @@ test('no currency on one side: unchanged', () => {
   assert.equal(L.compareNum('abc', 'USD', 'บาท'), 'empty');
 });
 test('words that only contain a currency name do not state one', () => {
-  for (const w of ['entrepreneur', 'Europe', 'constructor']) assert.equal(L.compareNum('2 บาท', '2 ' + w), 'ok', w);
+  for (const w of ['entrepreneur', 'Europe', 'eurozone', 'constructor']) assert.equal(L.compareNum('2 บาท', '2 ' + w), 'ok', w);
   assert.equal(L.compareNum('2 USD', '2 บทบาท'), 'ok');
   assert.equal(L.compareNum('2 USD', '2 ยูโรโซน'), 'ok');
 });
