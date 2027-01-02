@@ -114,6 +114,7 @@
       : '<div class="hero"><div class="hero-t">ไม่มีวันสำคัญข้างหน้า — ตั้งวันที่ในแท็บ “เฟส”</div></div>';
     var chk = [];
     if (rs.open) chk.push('<a href="#/reqs">โจทย์ ' + rs.open + ' ข้อยังไม่มีสไลด์ตอบ</a>');
+    if (rs.draft) chk.push('<a href="#/reqs">โจทย์ ' + rs.draft + ' ข้อยังเป็นร่าง</a>');
     if (ns.bad) chk.push('<a href="#/nums">ตัวเลข ' + ns.bad + ' จุดไม่ตรงกัน</a>');
     if (ns.warn) chk.push('<a href="#/nums">ตัวเลข ' + ns.warn + ' จุดควรตรวจ (ปัดต่างกัน/หน่วย/อ่านไม่ออก)</a>');
     if (!d.submit) chk.push('<a href="#/phases">ยังไม่ได้ใส่วันส่งงาน (ยังไม่ประกาศ)</a>');
@@ -122,7 +123,7 @@
     }).join('') + '</div>';
     return '' + hero +
       '<div class="grid4">' +
-      stat('โจทย์', rs.total ? (rs.done + '/' + rs.total) : '–', rs.open ? rs.open + ' ยังไม่ตอบ' : (rs.total ? 'ตอบครบ' : 'ยังไม่ได้ใส่'), '#/reqs', rs.open ? 'warn' : '') +
+      stat('โจทย์', rs.total ? (rs.done + '/' + rs.total) : '–', rs.open ? rs.open + ' ยังไม่ตอบ' : rs.draft ? rs.draft + ' ยังเป็นร่าง' : (rs.total ? 'ตอบครบ' : 'ยังไม่ได้ใส่'), '#/reqs', rs.open || rs.draft ? 'warn' : '') +
       stat('ตัวเลข', S.nums.length || '–', ns.bad ? ns.bad + ' ไม่ตรง' : ns.warn ? ns.warn + ' ควรตรวจ' : (ns.uses ? 'ตรงกัน' : 'ยังไม่ได้ใส่'), '#/nums', ns.bad ? 'bad' : ns.warn ? 'warn' : '') +
       stat('Q&A พร้อม', S.qa.length ? qaReady + '/' + S.qa.length : '–', 'มี backup slide ' + qaBackup + ' ข้อ (เป้า 10)', '#/qa', '') +
       stat('ก่อนส่ง', preDone + '/' + pre.length, Math.round(preDone / pre.length * 100) + '%', '#/pre', '') +
@@ -394,7 +395,7 @@
   function rerenderKeepFocus() {
     setTimeout(function () { if (pressed) rerenderKeepFocus(); else render(false); }, 30);
   }
-  var DERIVED = { reqs: ['slides', 'status', 'type'], criteria: ['weight', 'pages', 'slides'], nums: ['value'] };
+  var DERIVED = { reqs: ['slides', 'status', 'type'], criteria: ['weight', 'pages', 'slides'], nums: ['value', 'unit'] };
 
   main.addEventListener('change', function (e) {
     var t = e.target, ent = t.getAttribute('data-ent');
